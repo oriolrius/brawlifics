@@ -1,3 +1,9 @@
+## v0.10.2 (2026-11-28)
+
+### Fix
+
+- **ci**: stop the smoke-test backend so the uv cache step does not hang
+
 ## v0.10.1 (2026-11-28)
 
 ### Fix
