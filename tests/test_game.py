@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 # how to run: python3 -m pytest test_server.py
-from typing import Dict
 import pytest
 from brawlifics.lib.game import Game
 from brawlifics.lib.player import Player

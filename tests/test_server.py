@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 import pytest
-from brawlifics.lib.config import config
 from brawlifics.lib.player import Player
 from brawlifics.lib.game import Game 
 from brawlifics.lib.server import Server

@@ -2,7 +2,6 @@ import pytest
 import httpx
 import paho.mqtt.client as mqtt
 from paho.mqtt.enums import CallbackAPIVersion
-import time
 from typing import List
 from brawlifics.lib.utils import safe_eval
 from tests.utils import step
