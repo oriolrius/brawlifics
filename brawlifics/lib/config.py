@@ -30,6 +30,11 @@ class Config:
         self.MQTT_PORT: int = int(self._get_value('MQTT_PORT', "1883"))
         self.MQTT_WS_PORT: int = int(self._get_value('MQTT_WS_PORT', "9001"))
         self.MQTT_URI: str = self._get_value('MQTT_URI', "mqtt")
+        # Browser WebSocket URL. Empty = same origin as the page + MQTT_WS_PATH
+        # (wss://<host>/mqtt behind the reverse proxy). No TLS certificate on
+        # the broker is needed, the proxy does TLS.
+        self.MQTT_WS_PATH: str = self._get_value('MQTT_WS_PATH', "/mqtt")
+        self.MQTT_WS_URL: str = self._get_value('MQTT_WS_URL', "")
         self.MQTT_URL: str = self.get_mqtt_url()
         self.MQTT_FE_USER: str = self._get_value('MQTT_FE_USER', "frontend")
         self.MQTT_FE_PASS: str = self._get_value('MQTT_FE_PASS', "The2password.")
@@ -56,15 +61,35 @@ class Config:
         self.GAME_WINNER_TOPIC: str = self._get_value('GAME_WINNER_TOPIC', f"{self.MQTT_TOPIC_BASE}/game/{{}}/winner")
         self.GAME_PLAYERS_TOPIC: str = self._get_value('GAME_PLAYERS_TOPIC', f"{self.MQTT_TOPIC_BASE}/game/{{}}/players")
 
+        # Human check (ALTCHA-compatible proof-of-work, transparent to players)
+        self.HUMAN_CHECK: bool = str(self._get_value('HUMAN_CHECK', "True")).strip().lower() == "true"
+        self.HUMAN_CHECK_KEY: str = self._get_value('HUMAN_CHECK_KEY', "")
+        self.HUMAN_CHECK_MAX_NUMBER: int = int(self._get_value('HUMAN_CHECK_MAX_NUMBER', "50000"))
+
+        # Player manual (GitHub Pages)
+        self.HELP_URL: str = self._get_value('HELP_URL', "https://oriolrius.github.io/brawlifics/")
+
         # Logging settings
         self.LOG_LEVEL: str = os.getenv('LOG_LEVEL', 'INFO')
         self.LOG_FORMAT: str = os.getenv('LOG_FORMAT', '%(asctime)s - %(name)s - %(levelname)s - %(message)s')
 
     def get_mqtt_url(self) -> str:
-        part = f"{self.MQTT_BROKER}:{self.MQTT_WS_PORT}/{self.MQTT_URI}"
-        if eval(self.MQTT_SECURE):
-            return f"wss://{part}"
-        return f"ws://{part}"
+        """Explicit WebSocket URL, or "" to let the browser use its own origin."""
+        return self.MQTT_WS_URL
+
+    # Values the browser needs. Never send passwords or keys to the browser.
+    PUBLIC_KEYS = (
+        "MQTT_URL",
+        "MQTT_WS_PATH",
+        "MQTT_TOPIC_BASE",
+        "TRACK_LENGTH",
+        "MAX_PLAYERS",
+        "HUMAN_CHECK",
+        "HELP_URL",
+    )
+
+    def get_public_dict(self) -> dict:
+        return {key: getattr(self, key) for key in self.PUBLIC_KEYS}
 
     def get_dict(self) -> dict:
         # Get all instance attributes that don't start with _

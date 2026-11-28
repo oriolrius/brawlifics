@@ -21,6 +21,12 @@ Brawlifics is a math-based racing game that combines Brawl Stars characters with
 
 [![Video: HowTo](https://img.youtube.com/vi/jG4_qs6_E4E/0.jpg)](https://www.youtube.com/watch?v=jG4_qs6_E4E)
 
+## Player manual
+
+The player and teacher manual (Catalan, with screenshots) is on GitHub Pages:
+**<https://oriolrius.github.io/brawlifics/>** (source in [`docs/`](docs/index.md)).
+Every page of the game has a **Ajuda** button; `/help` redirects to `HELP_URL`.
+
 ## Architecture
 
 ### Parts
@@ -67,10 +73,34 @@ The backoffice interface (`/backoffice`) allows administrators to:
 
 ## Security
 
-- This is not a production-ready application
-- No authentication or authorization
-- No data validation
-- No hidden secrets
+- Not a production-grade application: the backoffice has no authentication.
+- `/api/config` sends only public values (no passwords or keys).
+- Browsers connect to the broker **anonymously**; the Mosquitto ACL (`etc/acl`) lets them
+  read `brawlifics/#` and write only `brawlifics/game/+/player/+/result`. The backend uses
+  the `backend` user.
+- **Transparent human check**: registering a player and uploading a character need an
+  ALTCHA-compatible proof-of-work (`brawlifics/lib/human.py`, `assets/js/common.js`).
+  The browser solves it in the background (< 1 s), no clicks, no cookies, no third party.
+  Each solution is valid once, for 5 minutes. Settings: `HUMAN_CHECK`, `HUMAN_CHECK_KEY`,
+  `HUMAN_CHECK_MAX_NUMBER`.
+- Uploads: GIF only (magic bytes), 5 MB max, safe file names, no overwrite.
+- Static files are served only from inside `assets/` (no path traversal).
+
+## Health and smoke test
+
+- `GET /api/health` → `200 {"status":"ok","mqtt":true,...}`, or `503` when the backend
+  cannot reach the broker.
+- `scripts/smoke.py` plays a full game against any instance: health, config without secrets,
+  pages, anonymous MQTT WebSocket, human check (missing solution and replay refused),
+  2 players, race until the winner, room deleted at the end.
+
+  ```bash
+  just smoke https://brawlifics.riusbarbera.family
+  just smoke http://localhost:8000 --mqtt-url ws://localhost:9001/mqtt
+  ```
+
+- CI (`.github/workflows/publish.yml`) runs the unit tests and the smoke test against a
+  fresh broker + backend before it publishes the image.
 
 ## Development Setup
 
@@ -118,10 +148,12 @@ If you already have an MQTT broker, just configure .env with the proper credenti
 
 Typical steps:
 
-1. Adjust the `.env` file inspired by the `.env.example` file.
-  - `https` and `wss` are optional, but recommended for production. Set them to `True` in the `.env` file.
-  - `https` is not supported for a while, use a reverse proxy.
-  - `wss` is supported, but you need to configure the MQTT broker to accept secure connections. Or use your own MQTT broker with `wss` enabled.
+1. Adjust the `.env` file inspired by `deploy/.env.example`.
+1. Put a reverse proxy in front (TLS). On the game host:
+   - `/` → backend `:8000`
+   - `/mqtt` → broker `:9001` with **WebSockets upgrade on**
+   The browser connects to `wss://<game-host>/mqtt` (same origin), so the broker needs no
+   certificate and no public port.
 1. Check the `compose.yml` file and adjust it if necessary.
 1. `compose.yml` maps folder `images` because players can upload images and they have to persist between container restarts.
 1. Run the following command:

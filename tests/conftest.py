@@ -1,16 +1,17 @@
-import pytest
 import subprocess
-import time
 
-@pytest.fixture(scope="session", autouse=True)
-def mqtt_broker():
-    """Ensure MQTT broker is running for tests."""
-    # Check if mosquitto is running
+import pytest
+
+# Only these modules need a running broker (and server).
+NEEDS_BROKER = {"test_player_journey", "test_server"}
+
+
+@pytest.fixture(autouse=True)
+def mqtt_broker(request):
+    """Skip broker-dependent tests when Mosquitto is not running."""
+    if request.module.__name__.split(".")[-1] not in NEEDS_BROKER:
+        return
     try:
-        # You might need to adjust this command based on your OS
-        subprocess.run(["pgrep", "mosquitto"], check=True)
-    except subprocess.CalledProcessError:
+        subprocess.run(["pgrep", "mosquitto"], check=True, capture_output=True)
+    except (subprocess.CalledProcessError, FileNotFoundError):
         pytest.skip("Mosquitto broker is not running. Please start it before running tests.")
-    
-    # Wait for broker to be ready
-    time.sleep(1) 

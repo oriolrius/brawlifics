@@ -1,16 +1,20 @@
+# Production deployment behind a reverse proxy (e.g. Nginx Proxy Manager).
+#
+# The proxy host for the game domain needs:
+#   - "/"     -> backend:8000        (HTTP)
+#   - "/mqtt" -> mqtt:9001           (WebSockets upgrade ON)
+# No host ports: the broker is reachable only through the proxy (browsers)
+# and on the private network (backend).
 name: brawlifics
+
 services:
   mqtt:
-    image: eclipse-mosquitto
+    image: eclipse-mosquitto:2.0.22
     restart: unless-stopped
-    ports:
-      - "${MQTT_PORT:-1883}:${MQTT_PORT:-1883}"
-      - "${MQTT_WS_PORT:-9001}:${MQTT_WS_PORT:-9001}"
     volumes:
-      - ./etc/mosquitto.conf:/mosquitto/config/mosquitto.conf
-      - ./etc/mqtt_users:/mosquitto/config/mqtt_users
-      - ./data:/mosquitto/data
-      - ./ssl:/letsencrypt
+      - ./etc/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+      - ./etc/mqtt_users:/mosquitto/config/mqtt_users:ro
+      - ./etc/acl:/mosquitto/config/acl:ro
 
   backend:
     image: ghcr.io/oriolrius/brawlifics:latest
@@ -19,34 +23,14 @@ services:
     volumes:
       - ./images:/app/assets/images
     restart: unless-stopped
+    env_file: .env
     environment:
-      HTTP_SECURE: ${HTTP_SECURE}
-      HOST: ${HOST}
-      PORT: ${PORT}
-      DEBUG: ${DEBUG}
-      RELOAD: ${RELOAD}
-      LOG_LEVEL: ${LOG_LEVEL}
-      MQTT_SECURE: ${MQTT_SECURE}
-      MQTT_BROKER: ${MQTT_BROKER}
-      MQTT_PORT: ${MQTT_PORT}
-      MQTT_WS_PORT: ${MQTT_WS_PORT}
-      MQTT_URI: ${MQTT_URI}
-      MQTT_FE_USER: ${MQTT_FE_USER}
-      MQTT_FE_PASS: ${MQTT_FE_PASS}
-      MQTT_BO_USER: ${MQTT_BO_USER}
-      MQTT_BO_PASS: ${MQTT_BO_PASS}
-      MQTT_BE_USER: ${MQTT_BE_USER}
-      MQTT_BE_PASS: ${MQTT_BE_PASS}
-      TRACK_LENGTH: ${TRACK_LENGTH}
-      MAX_PLAYERS: ${MAX_PLAYERS}
-      ASSETS_FOLDER: ${ASSETS_FOLDER}
-      DATA_FOLDER: ${DATA_FOLDER}
-      MQTT_TOPIC_BASE: ${MQTT_TOPIC_BASE}
-      CHALLENGE_TOPIC: ${CHALLENGE_TOPIC}
-      RESULT_TOPIC: ${RESULT_TOPIC}
-      PLAYER_TOPIC: ${PLAYER_TOPIC}
-      GAME_STATUS_TOPIC: ${GAME_STATUS_TOPIC}
-      GAME_WINNER_TOPIC: ${GAME_WINNER_TOPIC}
-      GAME_PLAYERS_TOPIC: ${GAME_PLAYERS_TOPIC}
+      MQTT_BROKER: mqtt
+      MQTT_PORT: 1883
     depends_on:
       - mqtt
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8000/api/health"]
+      interval: 60s
+      timeout: 10s
+      retries: 3

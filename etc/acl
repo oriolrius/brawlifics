@@ -1,0 +1,9 @@
+# Mosquitto ACL for Brawlifics.
+# Lines before the first "user" apply to anonymous clients (the browsers):
+# they can read the game topics and send only their own results.
+topic read brawlifics/#
+topic write brawlifics/game/+/player/+/result
+
+# The backend manages the games.
+user backend
+topic readwrite brawlifics/#

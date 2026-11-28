@@ -115,3 +115,41 @@ class AsyncMqttClient:
             self.game.model_dump_json(),
             retain=False,
         )
+
+
+def broker_ping(timeout: float = 3.0) -> bool:
+    """Connect to the broker as the backend user and disconnect.
+
+    True when the broker accepts the backend credentials within `timeout`.
+    """
+    import secrets
+    import threading
+
+    connected = threading.Event()
+    result = {"ok": False}
+
+    def on_connect(client, userdata, flags, rc, properties=None):
+        result["ok"] = rc == 0
+        connected.set()
+
+    client = mqtt_client.Client(
+        client_id=f"health-{secrets.token_hex(4)}",
+        protocol=mqtt_client.MQTTv5,
+        callback_api_version=CallbackAPIVersion.VERSION2,
+    )
+    client.username_pw_set(config.MQTT_BE_USER, config.MQTT_BE_PASS)
+    client.on_connect = on_connect
+    try:
+        client.connect(config.MQTT_BROKER, config.MQTT_PORT, keepalive=10)
+        client.loop_start()
+        connected.wait(timeout)
+    except OSError as e:
+        logger.warning(f"[health] MQTT broker unreachable: {e}")
+        return False
+    finally:
+        try:
+            client.disconnect()
+            client.loop_stop()
+        except Exception:
+            pass
+    return result["ok"]

@@ -6,13 +6,15 @@ function onConnect() {
   document.client.subscribe(`brawlifics/game/${game_id}/status`);
   document.client.subscribe(`brawlifics/game/${game_id}/players`);
   document.client.subscribe(`brawlifics/game/${game_id}/winner`);
+  const player_name = localStorage.getItem("player_name");
+  if (player_name) {
+    document.client.subscribe(`brawlifics/game/${game_id}/player/${player_name}/challenge`);
+  }
 }
 
-function onConnectionLost(responseObject) {
+function onConnectionLost() {
   localStorage.setItem("mqtt_connected", "false");
-  if (responseObject.errorCode !== 0) {
-    console.debug("onConnectionLost:" + responseObject.errorMessage);
-  }
+  console.debug("MQTT connection closed");
 }
 
 /**
@@ -128,7 +130,8 @@ async function register_player() {
     body: JSON.stringify({
       name: localStorage.getItem("player_name"),
       game_id: localStorage.getItem("game_id"),
-      image_path: localStorage.getItem("player_image")
+      image_path: localStorage.getItem("player_image"),
+      altcha: await Brawlifics.takeHumanCheck()
     })
   })
     .then(response => {
@@ -143,6 +146,13 @@ async function register_player() {
         updateStatus("<i class='fa-solid fa-ban'></i><br>Sala plena!");
         document.getElementById("player-panel").style.display = "none";
         throw new Error("Game is full");
+      } else if (response.status == 403) {
+        updateStatus("<i class='fa-solid fa-robot'></i><br>No hem pogut comprovar que ets una persona.<br>Torna a carregar la pàgina.");
+        throw new Error("Human check failed");
+      } else if (response.status == 422) {
+        localStorage.removeItem("player_name");
+        updateStatus("<i class='fa-solid fa-ban'></i><br>Nom no vàlid.<br>Fes servir lletres, números i espais (màxim 20).");
+        throw new Error("Invalid player name");
       } else if (response.status == 404) {
         updateStatus("<i class='fa-solid fa-ban'></i><br>Aquesta sala no existeix!");
         document.getElementById("player-panel").style.display = "none";
@@ -163,7 +173,6 @@ async function register_player() {
  * @param {string} message
  */
 function updateStatus(message) {
-  document.getElementById("player-panel").style.display = "none";
   // document.game_status.querySelector(".game-waiting").style.display = "block";
   const msg = document.game_status.querySelector(".game-waiting h2")
   msg.innerHTML = message;
@@ -269,7 +278,7 @@ async function get_name() {
   await document.form_nom.get()
     .then(async function (/** @type {string} */ ret) {
       if (ret === "1") {
-        const player_name = document.getElementById("name").value;
+        const player_name = document.getElementById("name").value.trim();
         localStorage.setItem("player_name", player_name);
         document.getElementById("player-name").innerHTML = player_name;
         document.client.subscribe(`brawlifics/game/${game_id}/player/${player_name}/challenge`);
@@ -473,6 +482,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     // location.href = "/gallery?back=" + window.location.href;
     localStorage.setItem('player_image', 'images/bs_leon_run.gif');
   }
+  document.getElementById("player-panel").style.display = "none";
   generateTrackPositions();
   document.form_nom = new ldcover({ root: "#name-modal" });
   document.game_status = document.getElementById("game-status");
@@ -488,26 +498,37 @@ document.addEventListener('DOMContentLoaded', async () => {
     return;
   }
 
-  // mqtt connection
-  // Number(location.port),
-  // hosts: ["ws://brawlifics.riusbarbera.family:9001"]
+  // Solve the human check in the background while the player connects.
+  Brawlifics.prepareHumanCheck();
+
+  // mqtt connection: same origin as the page (wss://<host>/mqtt), anonymous.
+  // The broker lets browsers only read game topics and send results.
   document.client = mqtt.connect(
-    document.config.MQTT_URL, {
+    Brawlifics.mqttUrl(document.config), {
     clean: true,
-    clientId: Math.random().toString(36).substring(7),
+    clientId: "web-" + Math.random().toString(36).substring(2, 10),
     protocolVersion: 4,
-    username: document.config.MQTT_FE_USER,
-    password: document.config.MQTT_FE_PASS
+    connectTimeout: 10 * 1000,
+    reconnectPeriod: 2000
   });
   document.client.on('connect', onConnect);
-  document.client.on('disconnect', onConnectionLost);
+  document.client.on('close', onConnectionLost);
+  document.client.on('error', (err) => console.error("MQTT error:", err));
   document.client.on('message', (topic, message) => onMessageArrived(topic, message));
 
-  updateStatus("Connectant al servidor... <i class='fa-solid fa-spinner'></i>");
+  updateStatus("Connectant al servidor... <i class='fa-solid fa-spinner fa-spin'></i>");
+  const started = Date.now();
+  let warned = false;
   while (localStorage.getItem("mqtt_connected") !== "true") {
+    if (!warned && Date.now() - started > 15000) {
+      warned = true;
+      updateStatus("<i class='fa-solid fa-plug-circle-xmark'></i><br>No puc connectar amb el servidor del joc.<br>" +
+        "Segueixo provant... <i class='fa-solid fa-spinner fa-spin'></i><br>" +
+        "<small>Mira la <a href='/help' target='_blank' rel='noopener'>pàgina d'ajuda</a>.</small>");
+    }
     await new Promise(resolve => setTimeout(resolve, 250));
   }
-  updateStatus("Connectat a MQTT! <i class='fa-solid fa-check'></i>");
+  updateStatus("Connectat! <i class='fa-solid fa-check'></i>");
 
   try {
     await get_name();

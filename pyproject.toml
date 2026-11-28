@@ -42,3 +42,10 @@ requires = ["hatchling"]
 markers = [
   "integration: marks tests as integration tests",
 ]
+
+[tool.commitizen]
+name = "cz_conventional_commits"
+version_provider = "pep621"
+tag_format = "v$version"
+update_changelog_on_bump = true
+major_version_zero = true

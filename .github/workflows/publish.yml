@@ -1,36 +1,87 @@
 name: publish
-on: 
+on:
   workflow_dispatch:
   push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+
 env:
   REGISTRY: ghcr.io
   IMAGE_NAME: ${{ github.repository }}
+
 jobs:
+  test:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v6
+
+      - name: Install
+        run: uv sync --frozen
+
+      - name: Lint
+        run: uv run ruff check brawlifics scripts tests
+
+      - name: Unit tests
+        run: uv run pytest tests/test_human.py tests/test_player.py tests/test_game.py -q
+
+      - name: Start broker
+        run: |
+          chmod 644 etc/mosquitto.conf etc/mqtt_users etc/acl
+          docker run -d --name mqtt --network host \
+            -v "$PWD/etc/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro" \
+            -v "$PWD/etc/mqtt_users:/mosquitto/config/mqtt_users:ro" \
+            -v "$PWD/etc/acl:/mosquitto/config/acl:ro" \
+            eclipse-mosquitto:2.0.22
+
+      - name: Start backend
+        run: |
+          MQTT_BROKER=127.0.0.1 MQTT_PORT=1883 MQTT_WS_URL=ws://localhost:9001/mqtt \
+            nohup uv run uvicorn brawlifics.server:app --host 127.0.0.1 --port 8000 > backend.log 2>&1 &
+          for i in $(seq 1 30); do curl -sf http://127.0.0.1:8000/api/health && exit 0; sleep 1; done
+          cat backend.log; docker logs mqtt; exit 1
+
+      - name: Smoke test (full game)
+        run: uv run python scripts/smoke.py http://localhost:8000
+
+      - name: Logs on failure
+        if: failure()
+        run: |
+          cat backend.log || true
+          docker logs mqtt || true
+
   publish-image:
-    runs-on: ubuntu-22.04
+    needs: test
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-24.04
     permissions:
       contents: read
       packages: write
     steps:
-      - name: 'Checkout GitHub Action'
-        uses: actions/checkout@main
+      - uses: actions/checkout@v4
 
       - name: Login to GitHub Container Registry
-        uses: docker/login-action@v1
+        uses: docker/login-action@v3
         with:
           registry: ${{ env.REGISTRY }}
-          username: ${{github.actor}}
-          password: ${{secrets.GITHUB_TOKEN}}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Extract metadata (tags, labels) for Docker
         id: meta
-        uses: docker/metadata-action@9ec57ed1fcdbf14dcef7dfbe97b2010124a938b7
+        uses: docker/metadata-action@v5
         with:
           images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
-          flavor: latest=true
+          flavor: latest=auto
+          tags: |
+            type=raw,value=latest,enable={{is_default_branch}}
+            type=semver,pattern={{version}}
+            type=sha,format=short
 
       - name: Build and push Docker image
-        uses: docker/build-push-action@f2a1d5e99d037542a71f64918e516c093c6f3fc4
+        uses: docker/build-push-action@v6
         with:
           context: .
           push: true

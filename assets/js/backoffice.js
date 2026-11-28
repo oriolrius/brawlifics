@@ -49,12 +49,12 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // mqtt connection
   document.client = mqtt.connect(
-    document.config.MQTT_URL, {
+    Brawlifics.mqttUrl(document.config), {
     clean: true,
-    clientId: Math.random().toString(36).substring(7),
+    clientId: "bo-" + Math.random().toString(36).substring(2, 10),
     protocolVersion: 4,
-    username: document.config.MQTT_BO_USER,
-    password: document.config.MQTT_BO_PASS
+    connectTimeout: 10 * 1000,
+    reconnectPeriod: 2000
   });
   // set callback handlers
   document.client.on('connect', onConnect);

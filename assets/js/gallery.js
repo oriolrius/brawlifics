@@ -43,6 +43,7 @@ document.addEventListener('DOMContentLoaded', () => {
       if (file) {
           const formData = new FormData();
           formData.append('file', file);
+          formData.append('altcha', await Brawlifics.takeHumanCheck() || '');
 
           try {
               const response = await fetch('/api/gallery', {
@@ -53,13 +54,23 @@ document.addEventListener('DOMContentLoaded', () => {
               if (response.ok) {
                   const result = await response.json();
                   gallery.appendChild(createGalleryItem(result.name, result.path));
+              } else {
+                  const messages = {
+                      400: 'Només es poden pujar fitxers GIF.',
+                      403: 'No hem pogut comprovar que ets una persona. Torna-ho a provar.',
+                      409: 'Ja hi ha un personatge amb aquest nom. Canvia el nom del fitxer.',
+                      413: 'El fitxer és massa gran (màxim 5 MB).'
+                  };
+                  alert(messages[response.status] || `Error en pujar el fitxer (${response.status}).`);
               }
           } catch (error) {
               console.error('Error uploading image:', error);
+              alert('Error en pujar el fitxer.');
           }
       }
   });
 
   // Initial load of images
   loadGalleryImages();
+  Brawlifics.prepareHumanCheck();
 });

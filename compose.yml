@@ -2,12 +2,13 @@
 name: brawlifics
 services:
   mqtt:
-    image: eclipse-mosquitto
+    image: eclipse-mosquitto:2.0.22
     restart: unless-stopped
     network_mode: "host"
     volumes:
       - ./etc/mosquitto.conf:/mosquitto/config/mosquitto.conf
       - ./etc/mqtt_users:/mosquitto/config/mqtt_users
+      - ./etc/acl:/mosquitto/config/acl
       - ./tmp/data:/mosquitto/data
   backend:
     image: brawlifics:dev

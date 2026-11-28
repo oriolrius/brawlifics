@@ -521,3 +521,29 @@ canvas {
 .upload-label:hover {
   background-color: #ffd633;
 }
+
+/* Help link, on every page */
+.help-link {
+  position: fixed;
+  top: 10px;
+  right: 10px;
+  z-index: 1000;
+  padding: 6px 12px;
+  border-radius: 18px;
+  background-color: #ffcc00;
+  color: #29386f;
+  font-family: Arial, Helvetica, sans-serif;
+  font-size: 14px;
+  font-weight: bold;
+  text-decoration: none;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
+}
+
+.help-link:hover,
+.help-link:focus {
+  background-color: #fff;
+}
+
+.game-waiting a {
+  color: #ffcc00;
+}

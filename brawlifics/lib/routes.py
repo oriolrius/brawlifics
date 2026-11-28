@@ -1,15 +1,50 @@
 import os
+import re
 import asyncio
+from pathlib import Path
 from typing import Optional, Dict, List
-from fastapi import APIRouter, UploadFile, File, HTTPException
-from fastapi.responses import FileResponse, Response, JSONResponse
+from fastapi import APIRouter, UploadFile, File, Form, HTTPException
+from fastapi.responses import FileResponse, Response, JSONResponse, RedirectResponse
 from fastapi import Depends, Request
 from pydantic import BaseModel
 import tomli
 from brawlifics.lib.logger import logger
 from brawlifics.lib.server import Server
-from brawlifics.lib.mqtt_client import AsyncMqttClient
+from brawlifics.lib.mqtt_client import AsyncMqttClient, broker_ping
 from brawlifics.lib.utils import get_first_frame
+from brawlifics.lib.human import human_check
+from brawlifics.lib.config import config as app_config
+
+# Player names go into MQTT topics: no "/", "+", "#" or control characters.
+PLAYER_NAME_RE = re.compile(r"^[\w][\w .'-]{0,19}$", re.UNICODE)
+IMAGE_NAME_RE = re.compile(r"[^A-Za-z0-9_.-]")
+MAX_UPLOAD_BYTES = 5 * 1024 * 1024
+
+
+def safe_asset(file_path: str, assets_folder: str = "assets") -> Path:
+    """Resolve a file inside the assets folder, refuse path traversal."""
+    root = Path(assets_folder).resolve()
+    candidate = (root / file_path).resolve()
+    if root not in candidate.parents and candidate != root:
+        raise HTTPException(status_code=404, detail="File not found")
+    if not candidate.is_file():
+        raise HTTPException(status_code=404, detail="File not found")
+    return candidate
+
+
+def serve_asset(file_path: str, first_frame: bool, assets_folder: str = "assets"):
+    requested_file = safe_asset(file_path, assets_folder)
+    if requested_file.suffix == ".gif" and first_frame:
+        try:
+            return Response(get_first_frame(str(requested_file)), media_type="image/png")
+        except ValueError:
+            raise HTTPException(status_code=404, detail="File not found")
+    return FileResponse(str(requested_file))
+
+
+def require_human(payload: Optional[str]) -> None:
+    if app_config.HUMAN_CHECK and not human_check.verify(payload):
+        raise HTTPException(status_code=403, detail="Human check failed")
 
 router = APIRouter()
 
@@ -22,24 +57,12 @@ async def get_config(request: Request):
     return request.app.state.config
 
 
-async def run_game(game_id: str, server: Server):
-    logger.debug(f"proces: run_game, [game_id: {game_id}]")
-    while server.get_game(game_id).status == "playing":
-        # iterate over players and check if they have a challenge
-        for player in server.get_game(game_id).players.values():
-            if player.status == "waiting":
-                player.new_challenge()
-
-        await asyncio.sleep(0.1)
-    logger.info(f"Game {game_id} finished, exiting task 'run_game'")
-    return True
-
-
 # Models for request/response
 class PlayerCreateRequest(BaseModel):
     name: str
     game_id: str
     image_path: str
+    altcha: Optional[str] = None
 
 
 class PlayerResponse(BaseModel):
@@ -74,7 +97,35 @@ async def get_api_config(
     request: Request,
     config: any = Depends(get_config),
 ) -> JSONResponse:
-    return JSONResponse(content=config.get_dict())
+    # Only public values: no passwords or keys go to the browser.
+    return JSONResponse(content=config.get_public_dict())
+
+
+@router.get("/api/human-check")
+async def get_human_check() -> JSONResponse:
+    """ALTCHA-compatible challenge. The browser solves it in the background."""
+    return JSONResponse(
+        content=human_check.create_challenge(),
+        headers={"Cache-Control": "no-store"},
+    )
+
+
+@router.get("/api/health")
+async def get_health(server: Server = Depends(get_server)) -> JSONResponse:
+    """Liveness + broker reachability, for monitors and the smoke test."""
+    mqtt_ok = await asyncio.to_thread(broker_ping)
+    body = {
+        "status": "ok" if mqtt_ok else "degraded",
+        "mqtt": mqtt_ok,
+        "games": len(server.get_games()),
+        "human_check": app_config.HUMAN_CHECK,
+    }
+    return JSONResponse(content=body, status_code=200 if mqtt_ok else 503)
+
+
+@router.get("/help")
+async def get_help():
+    return RedirectResponse(app_config.HELP_URL)
 
 
 # Backoffice static files
@@ -82,18 +133,7 @@ async def get_api_config(
 async def get_backoffice_assets(
     file_path: str, first_frame: bool = False, assets_folder: str = "assets"
 ):
-    if not file_path:
-        file_path = "backoffice.html"
-    requested_file = f"{assets_folder}/{file_path}"
-    # check if file is a gif and first_frame parameter is true
-    try:
-        if requested_file.endswith(".gif") and first_frame:
-            return Response(get_first_frame(requested_file), media_type="image/png")
-        else:
-            with open(requested_file):
-                return FileResponse(str(requested_file))
-    except ValueError:
-        raise HTTPException(status_code=404, detail="File not found")
+    return serve_asset(file_path or "backoffice.html", first_frame, assets_folder)
 
 
 # Front page
@@ -104,8 +144,7 @@ async def get_front_page():
 
 @router.get("/local/{file_path:path}")
 async def get_front_page_assets(file_path: str):
-    requested_file = f"assets/{file_path}"
-    return FileResponse(requested_file)
+    return serve_asset(file_path, False)
 
 
 # Game static files
@@ -116,17 +155,7 @@ async def get_player_assets(
     first_frame: bool = False,
     assets_folder: str = "assets",
 ):
-    if not file_path:
-        file_path = "game.html"
-    requested_file = f"{assets_folder}/{file_path}"
-    try:
-        if requested_file.endswith(".gif") and first_frame:
-            return Response(get_first_frame(requested_file), media_type="image/png")
-        else:
-            with open(requested_file):
-                return FileResponse(str(requested_file))
-    except ValueError:
-        raise HTTPException(status_code=404, detail="File not found")
+    return serve_asset(file_path or "game.html", first_frame, assets_folder)
 
 
 # Gallery static files
@@ -134,18 +163,7 @@ async def get_player_assets(
 async def get_gallery_assets(
     file_path: str, first_frame: bool = False, assets_folder: str = "assets"
 ):
-    if not file_path:
-        file_path = "gallery.html"
-    requested_file = f"{assets_folder}/{file_path}"
-    # check if file is a gif and first_frame parameter is true
-    try:
-        if requested_file.endswith(".gif") and first_frame:
-            return Response(get_first_frame(requested_file), media_type="image/png")
-        else:
-            with open(requested_file):
-                return FileResponse(str(requested_file))
-    except ValueError:
-        raise HTTPException(status_code=404, detail="File not found")
+    return serve_asset(file_path or "gallery.html", first_frame, assets_folder)
 
 
 class GalleryImageResponse(BaseModel):
@@ -157,7 +175,7 @@ class GalleryImageResponse(BaseModel):
 async def get_gallery_images() -> List[GalleryImageResponse]:
     images_dir = "assets/images"
     images = []
-    for filename in os.listdir(images_dir):
+    for filename in sorted(os.listdir(images_dir)):
         if filename.endswith(".gif"):
             images.append(
                 GalleryImageResponse(
@@ -168,18 +186,29 @@ async def get_gallery_images() -> List[GalleryImageResponse]:
 
 
 @router.post("/api/gallery", response_model=GalleryImageResponse)
-async def upload_image(file: UploadFile = File(...)) -> GalleryImageResponse:
-    if not file.filename.endswith(".gif"):
+async def upload_image(
+    file: UploadFile = File(...), altcha: Optional[str] = Form(None)
+) -> GalleryImageResponse:
+    require_human(altcha)
+    filename = IMAGE_NAME_RE.sub("_", os.path.basename(file.filename or ""))
+    if not filename.lower().endswith(".gif") or len(filename) > 64:
         raise HTTPException(status_code=400, detail="Only GIF files are allowed")
-    file_location = f"assets/images/{file.filename}"
+    data = await file.read(MAX_UPLOAD_BYTES + 1)
+    if len(data) > MAX_UPLOAD_BYTES:
+        raise HTTPException(status_code=413, detail="File too large (max 5 MB)")
+    if not data.startswith((b"GIF87a", b"GIF89a")):
+        raise HTTPException(status_code=400, detail="Only GIF files are allowed")
+    file_location = Path("assets/images") / filename
+    if file_location.exists():
+        raise HTTPException(status_code=409, detail="A character with this name exists")
     try:
-        with open(file_location, "wb+") as file_object:
-            file_object.write(await file.read())
-        return GalleryImageResponse(
-            name=file.filename.replace(".gif", ""), path=f"images/{file.filename}"
-        )
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+        file_location.write_bytes(data)
+    except OSError as e:
+        logger.error(f"Upload failed: {e}")
+        raise HTTPException(status_code=500, detail="Upload failed")
+    return GalleryImageResponse(
+        name=filename[:-4], path=f"images/{filename}"
+    )
 
 
 # Create game
@@ -217,9 +246,9 @@ async def start_game(
     game_id: str, server: Server = Depends(get_server)
 ) -> GameResponse:
     if server.start_game(game_id):
-        game = server.get_game(game_id)
-        game.set_task(asyncio.create_task(run_game(game_id, get_server)))
-        return game
+        # Game.start() sends the first challenge to every player, and
+        # Game.handle_answer() sends the next one after a correct answer.
+        return server.get_game(game_id)
     raise HTTPException(status_code=404, detail="Game not found")
 
 
@@ -272,19 +301,23 @@ async def get_games_as_list(server: Server = Depends(get_server)) -> GamesListRe
 async def add_player_to_game(
     request: PlayerCreateRequest, server: Server = Depends(get_server)
 ) -> GameResponse:
-    logger.debug(f"Adding player to game: {request}")
+    logger.debug(f"Adding player to game: {request.name} -> {request.game_id}")
+    require_human(request.altcha)
+    name = request.name.strip()
+    if not PLAYER_NAME_RE.match(name):
+        raise HTTPException(status_code=422, detail="Invalid player name")
     game = server.get_game(request.game_id)
     logger.debug(f"Game: {game}...")
     if not game:
         logger.debug(f"Game not found: {request.game_id}")
         raise HTTPException(status_code=404, detail="Game not found")
-    elif len(game.players) >= 6:
+    elif len(game.players) >= app_config.MAX_PLAYERS:
         logger.debug(f"Game is full: {request.game_id}")
         raise HTTPException(status_code=405, detail="Game is full")
     elif game.status != "waiting":
         logger.debug(f"Game already started: {request.game_id}")
         raise HTTPException(status_code=400, detail="Game already started")
 
-    game.add_player(request.name, request.image_path)
+    game.add_player(name, request.image_path)
     logger.debug(f"Player added to game: {request}")
     return GameResponse(**game.model_dump())

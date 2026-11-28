@@ -63,7 +63,7 @@ class TestGame:
         bad_answer = "bad_answer"
         assert player.check_challenge(bad_answer) is False
         # Test correct answer
-        good_answer = str(eval(challenge))  # Only for testing!
+        good_answer = str(int(eval(challenge)))  # players type integers (6 / 1 -> "6")
         assert player.check_challenge(good_answer) is True
 
 if __name__ == "__main__":
