@@ -26,3 +26,11 @@ test_unit:
 
 smoke url *args:
     uv run python scripts/smoke.py {{url}} {{args}}
+
+# Bump with commitizen, push to Gitea and GitHub, create the Gitea release.
+# The GitHub release comes from CI (publish.yml, job "release").
+release:
+    uvx --from commitizen cz bump --yes
+    git push origin main --tags
+    git push github main --tags
+    scripts/release-gitea.sh

@@ -18,6 +18,7 @@ Mosquitto broker (MQTT over WebSockets for browsers). UI language: Catalan.
   `just smoke <url>` (local: start Mosquitto with `etc/` and the backend first).
 - Never send secrets to the browser: `/api/config` returns `Config.PUBLIC_KEYS` only.
 - Browsers are anonymous MQTT clients; keep `etc/acl` and `deploy/etc/acl` in sync.
-- Release: conventional commits, `uvx --from commitizen cz bump`, push tags, Gitea
-  release with the CHANGELOG notes.
+- Release: conventional commits, then `just release` (cz bump, push `origin` and `github`
+  with tags, Gitea release with the cz notes). The CI job `release` makes the GitHub release
+  with the same notes. Never publish a release with empty notes.
 - When the UI changes, update the screenshots in `docs/img/` and `docs/index.md`.
