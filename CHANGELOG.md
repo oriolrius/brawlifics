@@ -1,3 +1,9 @@
+## v0.10.1 (2026-11-28)
+
+### Fix
+
+- **tests**: remove unused imports so the CI lint step passes
+
 ## v0.10.0 (2026-11-28)
 
 ### Feat
