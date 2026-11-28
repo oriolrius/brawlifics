@@ -1,3 +1,9 @@
+## v0.11.0 (2026-11-28)
+
+### Feat
+
+- **release**: GitHub release with the commitizen notes on every tag; just release recipe
+
 ## v0.10.2 (2026-11-28)
 
 ### Fix
