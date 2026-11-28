@@ -1,0 +1,9 @@
+## v0.10.0 (2026-11-28)
+
+### Feat
+
+- fix player connection, add transparent human check, health endpoint and smoke test
+
+### Fix
+
+- **security**: patched CA bundle and certifi 2026.10.19
