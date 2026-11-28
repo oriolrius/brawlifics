@@ -57,9 +57,10 @@ El nom pot tenir lletres, números i espais (màxim 20 caràcters).
 
 ### 4. Espera la sortida
 
-Veuràs **Esperant jugadors...** fins que el professor comenci la cursa.
+Veuràs **Esperant jugadors...** fins que el professor comenci la cursa. A sota surt la llista
+dels jugadors que ja són a la sala.
 
-![Esperant jugadors](img/04-esperant.png)
+![Esperant jugadors, amb la llista de jugadors de la sala](img/04-esperant.png)
 
 ### 5. Respon els reptes
 
