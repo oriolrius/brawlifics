@@ -17,6 +17,8 @@ jobs:
       - uses: actions/checkout@v4
 
       - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: false
 
       - name: Install
         run: uv sync --frozen
@@ -51,6 +53,12 @@ jobs:
         run: |
           cat backend.log || true
           docker logs mqtt || true
+
+      - name: Stop backend and broker
+        if: always()
+        run: |
+          pkill -f "uvicorn brawlifics.server:app" || true
+          docker rm -f mqtt || true
 
   publish-image:
     needs: test
