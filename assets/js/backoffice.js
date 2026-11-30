@@ -23,14 +23,21 @@ function esc(text) {
   return String(text).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 }
 
-/** Ask for confirmation with the game modal. */
-function confirmAction(text) {
-  document.getElementById('confirm-text').textContent = text;
+/**
+ * Ask for confirmation with the game modal.
+ * ldcover takes the modal out of the page until it opens, so we keep a reference
+ * to the text element (document.confirmText) from before ldcover starts.
+ */
+function confirmAction(text, okLabel = 'Sí') {
+  document.confirmText.textContent = text;
+  document.confirmOk.innerHTML = `<i class="fa-solid fa-check"></i> ${esc(okLabel)}`;
   return document.ldcv.get().then(ret => ret == 1);
 }
 
 document.addEventListener('DOMContentLoaded', () => {
   document.config = get_config();
+  document.confirmText = document.getElementById('confirm-text');
+  document.confirmOk = document.querySelector('#confirm-modal .button.ok');
   document.ldcv = new ldcover({ root: "#confirm-modal" });
   document.games = {};
 
@@ -451,7 +458,7 @@ function renderRoom(game) {
     if (act === 'qr') showQr(game.game_id, link);
     if (act === 'start') handleStartGame(game.game_id, b);
     if (act === 'delete') {
-      confirmAction(`Esborrar la sala ${game.game_id}?`).then(ok => ok && handleDeleteRoom(game.game_id));
+      confirmAction(`Esborrar la sala ${game.game_id}?`, 'Sí, esborra-la').then(ok => ok && handleDeleteRoom(game.game_id));
     }
   }));
   updateRoomCount();
@@ -514,7 +521,7 @@ function handleDeleteRoom(gameId) {
 }
 
 function handleCleanup() {
-  confirmAction('Treure totes les sales acabades?').then(ok => {
+  confirmAction('Treure totes les sales acabades?', 'Sí, neteja-les').then(ok => {
     if (!ok) return;
     fetch('/api/game', { method: 'PATCH' })
       .then(() => fetchRooms())
@@ -523,7 +530,7 @@ function handleCleanup() {
 }
 
 function handleCloseAll() {
-  confirmAction('Tancar i esborrar TOTES les sales?').then(ok => {
+  confirmAction('Tancar i esborrar TOTES les sales?', 'Sí, tanca-les totes').then(ok => {
     if (!ok) return;
     fetch('/api/game', { method: 'DELETE' })
       .then(() => fetchRooms())
