@@ -40,7 +40,9 @@ El backoffice recorda l'última pestanya, i pots obrir-ne una directament amb `/
 
 ![Backoffice: nova sala amb el perfil per edat, les operacions, la dificultat i exemples de reptes](img/05-backoffice.png)
 
-![Backoffice: sales amb els seus reptes, jugadors i barra de progrés](img/06-sales.png)
+![Després de crear una sala: el codi QR per als alumnes](img/06b-qr.png)
+
+![Pestanya Sales: sales amb els seus reptes, jugadors i barra de progrés](img/06-sales.png)
 
 > Un cop la cursa comença, no pot entrar cap jugador nou a aquella sala.
 
