@@ -1,3 +1,9 @@
+## v0.15.0 (2026-11-30)
+
+### Feat
+
+- **backoffice**: tabs Nova sala / Sales; after creating a room, go to Sales and show its QR code
+
 ## v0.14.1 (2026-11-30)
 
 ### Fix
