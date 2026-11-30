@@ -120,3 +120,14 @@ def test_label_and_response_roundtrip():
     response = GameResponse(**game.model_dump())
     assert response.settings.operations == ["*", "/"]
     assert "label" in response.model_dump()["settings"]
+
+
+def test_examples_endpoint():
+    import asyncio
+    import json
+    from brawlifics.lib.routes import challenge_examples
+    r = asyncio.run(challenge_examples(operations="*", level=1, n=5))
+    examples = json.loads(r.body)["examples"]
+    assert len(examples) == 5 and all(" * " in e for e in examples)
+    with pytest.raises(HTTPException):
+        asyncio.run(challenge_examples(operations="", level=1))

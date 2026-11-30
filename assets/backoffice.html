@@ -1,86 +1,108 @@
 <!DOCTYPE html>
-<html>
+<html lang="ca">
 
 <head>
-  <title>Backoffice Brawlifics Game</title>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Brawlifics · Sales de joc</title>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.1/css/all.min.css">
   <script src="js/version.js"></script>
   <script src="js/backoffice.js"></script>
   <script src="https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js" type="text/javascript"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
   <script src="js/common.js"></script>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/loadingio/ldcover/dist/index.min.css">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/loadingio/ldcover/dist/ldcv.effects.min.css">
   <script src="https://cdn.jsdelivr.net/gh/loadingio/ldcover/dist/index.min.js"></script>
   <link rel="stylesheet" type="text/css" href="css/styles.css">
+  <link rel="stylesheet" type="text/css" href="css/backoffice.css">
 </head>
 
-<body>
-  <div class="ldcv ldcv-zoom">
+<body class="bo">
+  <div class="ldcv ldcv-zoom" id="confirm-modal">
     <div class="base">
       <div class="inner card">
         <div class="card-body">
-          <h1>Are you sure?</h1>
+          <h1 id="confirm-text">N'estàs segur?</h1>
           <div class="button-container">
-            <button data-ldcv-set="0" class="button cancel">Cancel</button>
-            <button data-ldcv-set="1" class="button ok">OK</button>
+            <button data-ldcv-set="0" class="button cancel">Cancel·la</button>
+            <button data-ldcv-set="1" class="button ok">D'acord</button>
           </div>
         </div>
       </div>
     </div>
   </div>
-  <h1>Brawlifics</h1>
-  <div id="games-panel">
-    <h2>Sales de joc</h2>
-    <form id="add-room-form">
-      <label for="name">Nom de la sala:</label>
-      <input type="text" class="name" name="name" placeholder="(opcional)">
-      <fieldset id="challenge-settings">
-        <legend>Reptes de la cursa</legend>
-        <div class="setting-row">
-          <span class="setting-label">Edat del jugador més petit:</span>
-          <input type="number" id="age" min="3" max="18" placeholder="anys">
-          <span id="age-hint" class="hint"></span>
-        </div>
-        <div class="setting-row">
-          <label for="profile" class="setting-label">Perfil recomanat:</label>
-          <select id="profile"></select>
-        </div>
-        <div class="setting-row">
-          <span class="setting-label">Operacions:</span>
-          <span id="operations"></span>
-        </div>
-        <div class="setting-row">
-          <label for="level" class="setting-label">Nivell:</label>
-          <select id="level"></select>
-        </div>
-        <ul id="level-details" class="hint"></ul>
-        <div class="setting-row">
-          <label for="track-length" class="setting-label">Llargada de la cursa:</label>
-          <select id="track-length"></select>
-        </div>
-        <p id="settings-error" class="error"></p>
-      </fieldset>
-      <button class="button"><i class="fa-solid fa-plus"></i> Afegir Sala</button>
-    </form>
-    <button class="button" id="cleanup-button"><i class="fa-solid fa-broom"></i> Neteja Sales</button>
-    <button class="button" id="close-all-button"><i class="fa-solid fa-broom"></i> Tancar Totes les Sales</button>
-    <table id="games-table" class="styled-table">
-      <thead>
-        <tr>
-          <th>Nom</th>
-          <th>Status</th>
-          <th>Reptes</th>
-          <th>Players</th>
-          <th>Link sala</th>
-          <th>Accions</th>
-        </tr>
-      </thead>
-      <tbody>
-      </tbody>
-    </table>
+
+  <div id="qr-overlay" class="qr-overlay" hidden>
+    <div class="qr-box">
+      <h2 id="qr-title"></h2>
+      <div id="qr-code"></div>
+      <p id="qr-link"></p>
+      <button class="bo-btn bo-btn-yellow" id="qr-close"><i class="fa-solid fa-xmark"></i> Tanca</button>
+    </div>
   </div>
-  <br>
-  <footer id="version-footer" style="position: fixed; bottom: 10px; right: 10px; font-family: Arial, Helvetica, sans-serif;font-size: 12px; color: #d2d2d2;">
-  </footer>
+
+  <header class="bo-header">
+    <h1 class="brawl-stars-text bo-logo">BrawL<i class="brawl-stars-invtext">ific$</i></h1>
+    <p class="brawl-stars-subtext bo-sub">Sales de joc</p>
+  </header>
+
+  <main class="bo-main">
+    <form id="add-room-form" class="bo-card new-room" autocomplete="off">
+      <h2 class="bo-card-title"><i class="fa-solid fa-flag-checkered"></i> Nova sala</h2>
+
+      <section class="bo-step">
+        <h3><span class="step-n">1</span> Nom de la sala</h3>
+        <input type="text" class="name bo-input" name="name" maxlength="20" placeholder="per exemple classe3a (opcional)">
+      </section>
+
+      <section class="bo-step">
+        <h3><span class="step-n">2</span> Quants anys té el jugador més petit?</h3>
+        <div id="ages" class="age-chips" role="group" aria-label="Edat"></div>
+        <div id="profiles" class="profile-cards" role="radiogroup" aria-label="Perfil"></div>
+        <p class="custom-badge" id="custom-badge" hidden><i class="fa-solid fa-sliders"></i> Personalitzat: has canviat els valors del perfil</p>
+      </section>
+
+      <section class="bo-step">
+        <h3><span class="step-n">3</span> Operacions</h3>
+        <div id="operations" class="op-tiles" role="group" aria-label="Operacions"></div>
+      </section>
+
+      <section class="bo-step">
+        <h3><span class="step-n">4</span> Dificultat</h3>
+        <div id="levels" class="level-bar" role="radiogroup" aria-label="Nivell"></div>
+        <ul id="level-details" class="level-details"></ul>
+      </section>
+
+      <section class="bo-step">
+        <h3><span class="step-n">5</span> Llargada de la cursa</h3>
+        <div id="lengths" class="length-pills" role="radiogroup" aria-label="Llargada"></div>
+      </section>
+
+      <section class="preview">
+        <h3><i class="fa-solid fa-eye"></i> Així seran els reptes</h3>
+        <div id="examples" class="examples"></div>
+        <button type="button" class="bo-link" id="more-examples"><i class="fa-solid fa-rotate"></i> Altres exemples</button>
+      </section>
+
+      <p id="settings-error" class="bo-error" role="alert"></p>
+      <button type="submit" class="submit-button bo-create"><i class="fa-solid fa-plus"></i> Crear la sala</button>
+    </form>
+
+    <section class="rooms">
+      <div class="rooms-head">
+        <h2 class="bo-section-title">Sales <span id="rooms-count" class="count-badge">0</span></h2>
+        <div class="rooms-tools">
+          <button class="bo-btn" id="cleanup-button" title="Treu les sales acabades"><i class="fa-solid fa-broom"></i> Neteja les acabades</button>
+          <button class="bo-btn bo-btn-red" id="close-all-button" title="Tanca totes les sales"><i class="fa-solid fa-trash-can"></i> Tanca-les totes</button>
+        </div>
+      </div>
+      <div id="rooms-grid" class="rooms-grid"></div>
+      <p id="rooms-empty" class="rooms-empty"><i class="fa-regular fa-face-smile"></i> Encara no hi ha cap sala. Crea'n una amb el formulari.</p>
+    </section>
+  </main>
+
+  <footer id="version-footer" class="bo-footer"></footer>
 </body>
+
 </html>

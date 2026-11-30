@@ -21,17 +21,21 @@ A cada pàgina del joc hi ha el botó **Ajuda** (a dalt a la dreta). Obre aquest
 ## Per al professor: preparar una partida
 
 1. Obre el **backoffice**: `/backoffice/`.
-2. Escriu un nom per a la sala (només lletres i números, per exemple `classe1`).
+2. A **Nova sala**, escriu un nom per a la sala (només lletres i números, per exemple `classe1`).
    Si el deixes buit, el joc dona un número de 3 xifres. Dues sales no poden tenir el mateix nom.
-3. Tria els **reptes de la cursa** (mira la secció següent). El més fàcil: escriu l'**edat del
-   jugador més petit** i el joc tria el perfil recomanat.
-4. Fes clic a **Afegir Sala**. La columna **Reptes** mostra les operacions, el nivell i la llargada.
-5. Copia l'**enllaç de la sala** i dona'l als alumnes (o digues-los el nom de la sala).
-6. Espera que els jugadors apareguin a la columna **Players** (màxim 6 per sala).
-7. Fes clic al botó **▶** per començar la cursa.
-8. Al final, fes clic a **Neteja Sales** per treure les sales acabades.
+3. Fes clic a l'**edat del jugador més petit**. El joc tria el perfil recomanat. Si vols, canvia
+   les operacions, la dificultat o la llargada (mira la secció següent).
+4. Mira **Així seran els reptes**: són exemples reals amb els valors que has triat.
+5. Fes clic a **Crear la sala**. La sala surt a **Sales**, amb els seus reptes.
+6. Dona l'enllaç als alumnes: el botó <i>copia</i> copia l'enllaç, i el botó **QR** mostra un codi
+   QR gran per a la pantalla de la classe (els alumnes l'escanegen amb la tauleta).
+7. Espera que els jugadors entrin a la sala (màxim 6). Surten amb el seu personatge.
+8. Fes clic a **Comença la cursa**. Durant la cursa, la sala mostra una barra de progrés per a cada jugador.
+9. Al final, fes clic a **Neteja les acabades** per treure les sales acabades.
 
-![Backoffice: reptes de la cursa i una sala amb tres jugadors](img/05-backoffice.png)
+![Backoffice: nova sala amb el perfil per edat, les operacions, la dificultat i exemples de reptes](img/05-backoffice.png)
+
+![Backoffice: sales amb els seus reptes, jugadors i barra de progrés](img/06-sales.png)
 
 > Un cop la cursa comença, no pot entrar cap jugador nou a aquella sala.
 
@@ -39,10 +43,10 @@ A cada pàgina del joc hi ha el botó **Ajuda** (a dalt a la dreta). Obre aquest
 
 | Camp | Què fa |
 |---|---|
-| **Edat del jugador més petit** | Tria el perfil recomanat per a aquesta edat. |
-| **Perfil recomanat** | Omple les operacions, el nivell i la llargada. Si canvies un valor, el perfil passa a **Personalitzat**. |
-| **Operacions** | Sumes (+), restes (−), multiplicacions (×) i divisions (÷). Tria com a mínim una. |
-| **Nivell** | De 1 (molt fàcil) a 5 (molt difícil). A sota del camp surt què vol dir per a cada operació triada. |
+| **Edat** (5 a 12+ anys) | Tria el perfil recomanat per a aquesta edat. |
+| **Perfils** (targetes) | Cada targeta omple les operacions, la dificultat i la llargada. Si canvies un valor, surt **Personalitzat**. |
+| **Operacions** | Sumes (+), restes (−), multiplicacions (×) i divisions (÷). Fes clic per activar o desactivar. Cal com a mínim una. |
+| **Dificultat** | De ★ (molt fàcil) a ★★★★★ (molt difícil). A sota surt què vol dir per a cada operació triada. |
 | **Llargada de la cursa** | Respostes correctes per guanyar: 5, 10, 15 o 20. Una cursa curta és millor per als petits. |
 
 Les restes mai donen un resultat negatiu i les divisions sempre són exactes (sense residu).
@@ -105,7 +109,8 @@ que ja són a la sala.
 
 ### 5. Respon els reptes
 
-A la dreta surt una operació, només de les que ha triat el professor (+, −, × o ÷).
+A la dreta surt una operació, només de les que ha triat el professor (+, −, × o ÷). A sobre de la
+pista veus els reptes de la sala: les operacions, les estrelles de dificultat i les respostes per guanyar.
 Escriu el resultat i fes clic a **Enviar**.
 
 - **Correcte:** el teu personatge avança i surt un repte nou.
@@ -157,7 +162,8 @@ i per pujar un personatge.
   ```
 
 - **API dels reptes:** `GET /api/challenges` (operacions, nivells, perfils),
-  `GET /api/challenges/recommend?age=8` (perfil per edat) i `POST /api/game` amb
+  `GET /api/challenges/recommend?age=8` (perfil per edat),
+  `GET /api/challenges/examples?operations=*,/&level=2` (exemples de reptes) i `POST /api/game` amb
   `{"game_id", "profile", "operations", "level", "track_length"}`. Tots els camps són opcionals;
   els valors que envies substitueixen els del perfil.
 - **Desplegament:** mira `deploy/compose.yml`. El proxy invers envia `/` al backend

@@ -112,6 +112,27 @@ const Brawlifics = (() => {
     return solution;
   }
 
+  // --- Challenges -------------------------------------------------------------
+  const OP_CLASS = { "+": "add", "-": "sub", "*": "mul", "/": "div" };
+  const OP_SIGN = { "+": "+", "-": "−", "*": "×", "/": "÷" };
+
+  /** "12 * 3" -> "12 × 3" (the backend sends ASCII operators). */
+  function prettyChallenge(text) {
+    return String(text).replace(/ ([-+*/]) /g, (_, op) => ` ${OP_SIGN[op]} `);
+  }
+
+  /** HTML chips for the room settings: coloured operation signs, stars, race length. */
+  function settingsChips(game) {
+    if (!game || !game.settings) return "";
+    const s = game.settings;
+    const ops = s.operations.map(op => `<span class="op-dot op-${OP_CLASS[op]}">${OP_SIGN[op]}</span>`).join("");
+    const stars = "★".repeat(s.level) + `<span class="star-off">${"★".repeat(5 - s.level)}</span>`;
+    const length = Math.floor(game.track_length);
+    return `<span class="room-chip">${ops}</span>` +
+      `<span class="room-chip" title="Nivell ${s.level}">${stars}</span>` +
+      `<span class="room-chip" title="Respostes per guanyar">${length} <i class="fa-solid fa-flag-checkered"></i></span>`;
+  }
+
   // --- Help link ---------------------------------------------------------------
   function addHelpLink() {
     if (document.getElementById("help-link")) return;
@@ -128,5 +149,5 @@ const Brawlifics = (() => {
 
   document.addEventListener("DOMContentLoaded", addHelpLink);
 
-  return { mqttUrl, sha256Hex, prepareHumanCheck, takeHumanCheck };
+  return { mqttUrl, sha256Hex, prepareHumanCheck, takeHumanCheck, prettyChallenge, settingsChips };
 })();

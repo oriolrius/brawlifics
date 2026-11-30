@@ -87,7 +87,7 @@ async function challenged(challenge) {
   //     document.querySelector("#challenge_submit_button").click();
   //   }
   // });
-  const parsed_challenge = challenge.replace(/\*/g, '×').replace(/\//g, '÷').replace(/ - /g, ' − ');
+  const parsed_challenge = Brawlifics.prettyChallenge(challenge);
   document.querySelector("#challenge").innerHTML = parsed_challenge;
   document.querySelector("#challenge_submit_button").onclick = () => {
     const answer = document.getElementById("answer");
@@ -473,8 +473,8 @@ function generateTrackPositions(steps) {
  */
 function showRoomSettings(game) {
   if (!game || !game.settings) return;
-  const text = `${game.settings.label} · ${Math.floor(game.track_length)} respostes per guanyar`;
-  document.querySelectorAll(".room-settings").forEach(el => { el.textContent = text; });
+  const html = Brawlifics.settingsChips(game);
+  document.querySelectorAll(".room-settings").forEach(el => { el.innerHTML = html; });
 }
 
 async function get_config() {

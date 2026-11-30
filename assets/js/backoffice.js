@@ -1,453 +1,471 @@
+// Brawlifics backoffice: create rooms with their challenge settings, follow and start them.
+
+const PROFILE_ICONS = { "p5-1r": "🐣", "2n-3r": "🧒", "3r-4t": "🎒", "5e-6e": "🚀", "eso": "🎓" };
+const AGES = [5, 6, 7, 8, 9, 10, 11, 12];
+const STATUS = {
+  waiting: { text: "Esperant jugadors", icon: "fa-hourglass-half" },
+  playing: { text: "En cursa", icon: "fa-person-running" },
+  finished: { text: "Acabada", icon: "fa-trophy" },
+};
+
 function get_config() {
-  var xhr = new XMLHttpRequest();
+  const xhr = new XMLHttpRequest();
   xhr.open('GET', '/api/config', false); // false for synchronous
   xhr.send(null);
   if (xhr.status === 200) {
-    const data = xhr.responseText;
-    const config = JSON.parse(data);
-    console.debug('config:', config);
-    return config;
-  } else {
-    console.error('Error fetching config:', xhr.statusText);
-    throw new Error(`HTTP error! status: ${xhr.status}`);
+    return JSON.parse(xhr.responseText);
   }
+  throw new Error(`HTTP error! status: ${xhr.status}`);
+}
+
+/** Escape text for innerHTML. */
+function esc(text) {
+  return String(text).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+
+/** Ask for confirmation with the game modal. */
+function confirmAction(text) {
+  document.getElementById('confirm-text').textContent = text;
+  return document.ldcv.get().then(ret => ret == 1);
 }
 
 document.addEventListener('DOMContentLoaded', () => {
   document.config = get_config();
+  document.ldcv = new ldcover({ root: "#confirm-modal" });
+  document.games = {};
 
-  document.ldcv = new ldcover({ root: ".ldcv" });
-  const table = document.getElementById('games-table');
   const form = document.getElementById('add-room-form');
-  const cleanupButton = document.getElementById('cleanup-button');
-  const closeAllButton = document.getElementById('close-all-button');
-  // Fetch and display all rooms
-  fetchRooms();
-
-  // Add input validation for room name
   const nameInput = form.querySelector('.name');
-  nameInput.addEventListener('keypress', (e) => {
-    // Only allow alphanumeric characters
-    if (!(/[a-zA-Z0-9]/).test(e.key)) {
-      e.preventDefault();
-    }
+  // Room names go into URLs and MQTT topics: letters and numbers only.
+  nameInput.addEventListener('input', () => {
+    const clean = nameInput.value.replace(/[^a-zA-Z0-9]/g, '');
+    if (clean !== nameInput.value) nameInput.value = clean;
   });
 
-  // Also prevent paste of invalid characters
-  nameInput.addEventListener('paste', (e) => {
-    e.preventDefault();
-    const text = (e.clipboardData || window.clipboardData).getData('text');
-    const validText = text.replace(/[^a-zA-Z0-9]/g, '');
-    document.execCommand('insertText', false, validText);
-  });
-
-
-  // Challenge settings: operations, level, race length and age profiles.
   setupChallengeSettings();
-
-  // Add new room
   form.addEventListener('submit', handleFormSubmit);
-  cleanupButton.addEventListener('click', handleCleanup);
-  closeAllButton.addEventListener('click', handleCloseAll);
+  document.getElementById('cleanup-button').addEventListener('click', handleCleanup);
+  document.getElementById('close-all-button').addEventListener('click', handleCloseAll);
+  document.getElementById('qr-close').addEventListener('click', closeQr);
+  document.getElementById('qr-overlay').addEventListener('click', e => {
+    if (e.target.id === 'qr-overlay') closeQr();
+  });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') closeQr(); });
 
-  // mqtt connection
-  document.client = mqtt.connect(
-    Brawlifics.mqttUrl(document.config), {
+  // Live updates: players join, positions change, status changes.
+  document.client = mqtt.connect(Brawlifics.mqttUrl(document.config), {
     clean: true,
     clientId: "bo-" + Math.random().toString(36).substring(2, 10),
     protocolVersion: 4,
     connectTimeout: 10 * 1000,
     reconnectPeriod: 2000
   });
-  // set callback handlers
-  document.client.on('connect', onConnect);
-  document.client.on('disconnect', onConnectionLost);
-  document.client.on('message', (topic, message) => onMessageArrived(topic, message));
-
-  // called when the client connects
-  function onConnect() {
-    console.debug("MQTT connected");
+  document.client.on('connect', () => {
     document.client.subscribe("brawlifics/game/+/status");
-    console.debug("Subscribed to brawlifics/game/+/status");
     document.client.subscribe("brawlifics/game/+/players");
-    console.debug("Subscribed to brawlifics/game/+/players");
-    // client.subscribe("brawlifics/game/+/winner");
-  }
-
-  // called when the client loses its connection
-  function onConnectionLost(responseObject) {
-    if (responseObject.errorCode !== 0) {
-      console.error("onConnectionLost:" + responseObject.errorMessage);
+  });
+  document.client.on('message', (topic, message) => {
+    const parts = topic.split('/');
+    const gameId = parts[2];
+    if (parts[3] === 'players') {
+      renderRoom(JSON.parse(message.toString()));
+    } else if (parts[3] === 'status' && document.games[gameId]) {
+      document.games[gameId].status = message.toString();
+      renderRoom(document.games[gameId]);
     }
-  }
-
-  /**
-   * @param {string} topic
-   * @param {Buffer} message
-   */
-  function onMessageArrived(topic, message) {
-    console.debug(`onMessageArrived: ${topic} - ${message.toString()}`);
-    if (topic.match(/^brawlifics\/game\/[^/]+\/players$/)) {
-      console.debug('Received players message');
-      const gameId = topic.split('/')[2];
-      // check if the game is in the table
-      const row = document.getElementById(`data-game-id-${gameId}`);
-      const parsed_message = JSON.parse(message.toString());
-      if (row) {
-        const players = Object.values(parsed_message.players);
-        row.querySelector('.players-cell').innerHTML = players.map(player => `${player.name} (${player.position})<br />`).join('');
-      } else {
-        console.debug('adding new game to table');
-        addRoomToTable(parsed_message);
-      }
-    } else if (topic.match(/^brawlifics\/game\/[^/]+\/status$/)) {
-      const gameId = topic.split('/')[2];
-      const statusCell = document.getElementById(`status-${gameId}`);
-      statusCell.innerHTML = message.toString();
-    }
-  }
+  });
 });
 
-function handleCleanup() {
-  document.ldcv.get()
-    .then(function (ret) {
-      if (ret == 1) {
-        fetch('/api/game', {
-          method: 'PATCH',
-          headers: {
-            'Content-Type': 'application/json'
-          }
-        })
-          .then(response => response.json())
-          .then(data => {
-            console.debug('Rooms cleaned up:', data);
-            if (data.games_removed === 0) {
-              return;
-            }
-            const table = document.getElementById('games-table');
-            // remove all rows from the table, not headers
-            while (table.rows.length > 1) {
-              table.deleteRow(1);
-            }
-            fetchRooms();
-          })
-          .catch(error => {
-            console.error('Error cleaning up rooms:', error);
-          });
-      }
-    });
-}
+/* ------------------------------------------------------------------ */
+/* New room form                                                       */
+/* ------------------------------------------------------------------ */
 
-function handleCloseAll() {
-  document.ldcv.get()
-    .then(function (ret) {
-      if (ret == 1) {
-        fetch('/api/game', {
-          method: 'DELETE',
-        })
-          .then(response => response.json())
-          .then(data => {
-            console.debug('All games closed:', data);
-            if (data.games_closed === 0) {
-              return;
-            }
-            const table = document.getElementById('games-table');
-            // remove all rows from the table, not headers
-            while (table.rows.length > 1) {
-              table.deleteRow(1);
-            }
-            fetchRooms();
-          });
-      }
-    });
-}
+const form_state = { profile: null, operations: [], level: 3, track_length: 10 };
 
-/**
- * Fetch all rooms from the API and display them in the table.
- */
-function fetchRooms() {
-  fetch('/api/game', {
-    method: 'GET',
-    headers: {
-      'Content-Type': 'application/json'
-    }
-  })
-    .then(response => response.json())
-    .then(data => {
-      console.debug('games:', data);
-      data.games.forEach(game => {
-        console.debug('game:', game);
-        addRoomToTable(game);
-      });
-    })
-    .catch(error => {
-      console.error('Error fetching rooms:', error);
-    });
-}
-
-/**
- * Handle the form submission to add a new room.
- * @param {Event} event - The submit event.
- */
-function handleFormSubmit(event) {
-  event.preventDefault();
-  const errorBox = document.getElementById('settings-error');
-  errorBox.textContent = '';
-
-  const message = {
-    game_id: event.target.querySelector('.name').value,
-    ...readChallengeSettings()
-  };
-  if (message.operations.length === 0) {
-    errorBox.textContent = 'Tria com a mínim una operació.';
-    return;
-  }
-
-  fetch('/api/game', {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json'
-    },
-    body: JSON.stringify(message)
-  })
-    .then(async response => {
-      const data = await response.json();
-      if (response.status === 409) throw new Error('Ja hi ha una sala amb aquest nom.');
-      if (response.status === 422) throw new Error(`Valors no vàlids: ${JSON.stringify(data.detail)}`);
-      if (!response.ok) throw new Error(`Error ${response.status}`);
-      return data;
-    })
-    .then(data => {
-      if (!document.getElementById(`data-game-id-${data.game_id}`)) addRoomToTable(data);
-      event.target.querySelector('.name').value = '';
-    })
-    .catch(error => {
-      console.error('Error creating room:', error);
-      errorBox.textContent = error.message;
-    });
-}
-
-/**
- * Load the catalog (operations, levels, age profiles) and build the form.
- */
 function setupChallengeSettings() {
   fetch('/api/challenges')
     .then(response => response.json())
     .then(catalog => {
       document.challengeCatalog = catalog;
-      const profile = document.getElementById('profile');
-      catalog.profiles.forEach(p => {
-        profile.add(new Option(`${p.name} (${p.ages})`, p.id));
-      });
-      profile.add(new Option('Personalitzat', ''));
-
-      const operations = document.getElementById('operations');
-      catalog.operations.forEach(o => {
-        const label = document.createElement('label');
-        label.className = 'op-choice';
-        label.innerHTML = `<input type="checkbox" value="${o.op}"> <b>${o.sign}</b> ${o.name}`;
-        operations.appendChild(label);
-      });
-
-      const level = document.getElementById('level');
-      catalog.levels.forEach(l => level.add(new Option(`${l.level} - ${l.name}`, l.level)));
-
-      const length = document.getElementById('track-length');
-      catalog.track_lengths.forEach(n => length.add(new Option(`${n} respostes correctes`, n)));
-
-      profile.addEventListener('change', () => applyProfile(profile.value));
-      operations.addEventListener('change', onSettingsEdited);
-      level.addEventListener('change', onSettingsEdited);
-      length.addEventListener('change', onSettingsEdited);
-      document.getElementById('age').addEventListener('input', onAgeChanged);
-
-      profile.value = catalog.default_profile;
+      buildAges();
+      buildProfiles(catalog);
+      buildOperations(catalog);
+      buildLevels(catalog);
+      buildLengths(catalog);
+      document.getElementById('more-examples').addEventListener('click', updateExamples);
       applyProfile(catalog.default_profile);
+      fetchRooms();
     })
-    .catch(error => console.error('Error loading challenge catalog:', error));
+    .catch(error => {
+      fetchRooms();
+      console.error('Error loading challenge catalog:', error);
+      document.getElementById('settings-error').textContent = "No s'han pogut carregar els reptes. Torna a carregar la pàgina.";
+    });
+}
+
+function chip(className, html, onClick) {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = className;
+  b.innerHTML = html;
+  b.addEventListener('click', onClick);
+  return b;
+}
+
+function buildAges() {
+  const box = document.getElementById('ages');
+  AGES.forEach(age => {
+    const label = age === 12 ? '12+' : `${age}`;
+    const b = chip('age-chip', `${label}<small>anys</small>`, () => onAgeChosen(age));
+    b.dataset.age = age;
+    box.appendChild(b);
+  });
+}
+
+function buildProfiles(catalog) {
+  const box = document.getElementById('profiles');
+  catalog.profiles.forEach(p => {
+    const signs = catalog.operations.filter(o => p.operations.includes(o.op))
+      .map(o => `<span class="op-dot op-${opClass(o.op)}">${o.sign}</span>`).join('');
+    const b = chip('profile-card', `
+      <span class="profile-icon">${PROFILE_ICONS[p.id] || '⭐'}</span>
+      <span class="profile-name">${esc(p.name)}</span>
+      <span class="profile-ages">${esc(p.ages)}</span>
+      <span class="profile-ops">${signs}</span>
+      <span class="profile-meta">${stars(p.level)} · ${p.track_length} <i class="fa-solid fa-flag-checkered"></i></span>`,
+      () => applyProfile(p.id));
+    b.dataset.profile = p.id;
+    b.setAttribute('role', 'radio');
+    box.appendChild(b);
+  });
+}
+
+function buildOperations(catalog) {
+  const box = document.getElementById('operations');
+  catalog.operations.forEach(o => {
+    const b = chip(`op-tile op-${opClass(o.op)}`, `<span class="op-sign">${o.sign}</span><span class="op-name">${esc(o.name)}</span>`, () => {
+      const ops = new Set(form_state.operations);
+      ops.has(o.op) ? ops.delete(o.op) : ops.add(o.op);
+      form_state.operations = catalog.operations.map(x => x.op).filter(op => ops.has(op));
+      onSettingsEdited();
+    });
+    b.dataset.op = o.op;
+    b.setAttribute('aria-pressed', 'false');
+    box.appendChild(b);
+  });
+}
+
+function buildLevels(catalog) {
+  const box = document.getElementById('levels');
+  catalog.levels.forEach(l => {
+    const b = chip(`level-btn level-${l.level}`, `<span class="level-stars">${stars(l.level)}</span><span class="level-name">${esc(l.name)}</span>`, () => {
+      form_state.level = l.level;
+      onSettingsEdited();
+    });
+    b.dataset.level = l.level;
+    b.setAttribute('role', 'radio');
+    box.appendChild(b);
+  });
+}
+
+function buildLengths(catalog) {
+  const box = document.getElementById('lengths');
+  catalog.track_lengths.forEach(n => {
+    const b = chip('length-pill', `<b>${n}</b> respostes<span class="length-track">${'<i></i>'.repeat(n / 5)}</span>`, () => {
+      form_state.track_length = n;
+      onSettingsEdited();
+    });
+    b.dataset.length = n;
+    b.setAttribute('role', 'radio');
+    box.appendChild(b);
+  });
+}
+
+function opClass(op) {
+  return { "+": "add", "-": "sub", "*": "mul", "/": "div" }[op];
+}
+
+function stars(level) {
+  return '★'.repeat(level) + '<span class="star-off">' + '★'.repeat(5 - level) + '</span>';
 }
 
 /** Put the values of a profile in the form. */
 function applyProfile(id) {
   const p = document.challengeCatalog.profiles.find(x => x.id === id);
-  if (!p) { updateLevelDetails(); return; }
-  document.querySelectorAll('#operations input').forEach(box => {
-    box.checked = p.operations.includes(box.value);
-  });
-  document.getElementById('level').value = p.level;
-  document.getElementById('track-length').value = p.track_length;
-  updateLevelDetails();
+  if (!p) return;
+  Object.assign(form_state, { profile: p.id, operations: [...p.operations], level: p.level, track_length: p.track_length });
+  refreshForm();
 }
 
-/** The teacher changed a value: the room is now "Personalitzat". */
+/** The teacher changed a value: keep the profile only when all values still match one. */
 function onSettingsEdited() {
-  const s = readChallengeSettings();
   const match = document.challengeCatalog.profiles.find(p =>
-    p.level === s.level && p.track_length === s.track_length &&
-    p.operations.join() === s.operations.join());
-  document.getElementById('profile').value = match ? match.id : '';
-  updateLevelDetails();
+    p.level === form_state.level && p.track_length === form_state.track_length &&
+    p.operations.join() === form_state.operations.join());
+  form_state.profile = match ? match.id : null;
+  refreshForm();
 }
 
 /** Recommend a profile for the age of the youngest player. */
-function onAgeChanged(event) {
-  const hint = document.getElementById('age-hint');
-  const age = parseInt(event.target.value);
-  if (!(age >= 3 && age <= 18)) { hint.textContent = ''; return; }
+function onAgeChosen(age) {
+  document.querySelectorAll('.age-chip').forEach(b => b.classList.toggle('selected', +b.dataset.age === age));
   fetch(`/api/challenges/recommend?age=${age}`)
     .then(response => response.json())
-    .then(p => {
-      hint.textContent = `Recomanat: ${p.name}`;
-      document.getElementById('profile').value = p.id;
-      applyProfile(p.id);
-    });
+    .then(p => applyProfile(p.id))
+    .catch(error => console.error('Error recommending a profile:', error));
 }
 
-/** Show what the chosen level means for each chosen operation. */
-function updateLevelDetails() {
+function refreshForm() {
+  const s = form_state;
   const catalog = document.challengeCatalog;
-  const s = readChallengeSettings();
+  document.querySelectorAll('.profile-card').forEach(b => {
+    const on = b.dataset.profile === s.profile;
+    b.classList.toggle('selected', on);
+    b.setAttribute('aria-checked', on);
+  });
+  document.getElementById('custom-badge').hidden = s.profile !== null;
+  document.querySelectorAll('.op-tile').forEach(b => {
+    const on = s.operations.includes(b.dataset.op);
+    b.classList.toggle('selected', on);
+    b.setAttribute('aria-pressed', on);
+  });
+  document.querySelectorAll('.level-btn').forEach(b => {
+    const on = +b.dataset.level === s.level;
+    b.classList.toggle('selected', on);
+    b.setAttribute('aria-checked', on);
+  });
+  document.querySelectorAll('.length-pill').forEach(b => {
+    const on = +b.dataset.length === s.track_length;
+    b.classList.toggle('selected', on);
+    b.setAttribute('aria-checked', on);
+  });
+
   const info = catalog.levels.find(l => l.level === s.level);
   const list = document.getElementById('level-details');
   list.innerHTML = '';
   catalog.operations.filter(o => s.operations.includes(o.op)).forEach(o => {
     const item = document.createElement('li');
-    item.textContent = `${o.sign} ${o.name}: ${info[o.op]}`;
+    item.innerHTML = `<span class="op-dot op-${opClass(o.op)}">${o.sign}</span> ${esc(info[o.op])}`;
     list.appendChild(item);
   });
+  document.getElementById('settings-error').textContent =
+    s.operations.length === 0 ? 'Tria com a mínim una operació.' : '';
+  updateExamples();
 }
 
-/** Read the settings from the form, in the API format. */
-function readChallengeSettings() {
-  const profile = document.getElementById('profile').value;
-  return {
-    profile: profile || null,
-    operations: [...document.querySelectorAll('#operations input:checked')].map(b => b.value),
-    level: parseInt(document.getElementById('level').value),
-    track_length: parseInt(document.getElementById('track-length').value)
-  };
-}
-
-/**
- * Add a game_id to the table.
- * @param {Object} game - The game_id to add.
- */
-function addRoomToTable(game) {
-  console.debug('addRoomToTable:', game);
-  const table = document.getElementById('games-table').querySelector('tbody');
-  const newRow = table.insertRow();
-  newRow.id = `data-game-id-${game.game_id}`;
-
-  const nameCell = newRow.insertCell(0);
-  const statusCell = newRow.insertCell(1);
-  const settingsCell = newRow.insertCell(2);
-  const playersCell = newRow.insertCell(3);
-  const linkCell = newRow.insertCell(4);
-  const actionsCell = newRow.insertCell(5);
-  playersCell.className = 'players-cell';
-  if (game.settings) {
-    settingsCell.textContent = `${game.settings.label} · ${Math.floor(game.track_length)} respostes`;
+/** Example challenges from the real generator. */
+function updateExamples() {
+  const box = document.getElementById('examples');
+  const s = form_state;
+  if (s.operations.length === 0) {
+    box.innerHTML = '<span class="example empty">?</span>';
+    return;
   }
-
-  nameCell.innerHTML = game.game_id;
-  statusCell.innerHTML = game.status;
-  statusCell.id = `status-${game.game_id}`;
-
-  // iterate game.players and add them to the cell
-  console.debug('game.players:', Object.keys(game.players).length);
-  // check if game.players is an object
-  if (typeof game.players === 'object' && Object.keys(game.players).length > 0) {
-    const sortedPlayers = Object.values(game.players)
-      .sort((a, b) => b.position - a.position);
-
-    sortedPlayers.forEach((player, index) => {
-      const position = index + 1;
-      playersCell.innerHTML += `${position}. ${player.name} (${player.position})<br />`;
-    });
-  } else {
-    playersCell.innerHTML = "None";
-  }
-
-  const link = `/game/${game.game_id}`;
-  const fullLink = window.location.origin + link;
-
-  linkCell.innerHTML = `<a href="${link}">${fullLink}</a>`;
-
-  // Create delete button
-  const deleteButton = document.createElement('button');
-  deleteButton.className = 'button delete-button';
-  deleteButton.innerHTML = '<i class="fa-solid fa-trash"></i>';
-  deleteButton.addEventListener('click', () => {
-    document.ldcv.get()
-      .then(function (ret) {
-        if (ret == 1) {
-          handleDeleteRoom(game.game_id, newRow);
-        }
-      });
-  });
-  deleteButton.style.display = 'inline-block';
-
-  // Create start button
-  const startButton = document.createElement('button');
-  startButton.id = 'start-button-' + game.game_id;
-  startButton.className = 'button start-button';
-  startButton.innerHTML = '<i class="fa-solid fa-play"></i>';
-  startButton.addEventListener('click', () => {
-    startButton.style.display = 'none';
-    handleStartGame(game.game_id, newRow);
-  });
-  if (game.status === 'playing' || game.status === 'finished') {
-    startButton.style.display = 'none';
-  } else {
-    startButton.style.display = 'inline-block';
-  }
-
-  // Append buttons to the actions cell
-  actionsCell.appendChild(deleteButton);
-  actionsCell.appendChild(startButton);
-}
-
-function handleStartGame(game_id, row) {
-  fetch("/api/game/" + game_id, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json'
-    },
-    body: JSON.stringify({ game_id: game_id })
-  })
+  const ops = encodeURIComponent(s.operations.join(','));
+  fetch(`/api/challenges/examples?operations=${ops}&level=${s.level}&n=6`)
     .then(response => response.json())
     .then(data => {
-      console.debug('Game started:', data);
-      if (data.status !== 'playing') {
-        console.error('Error starting game:', data);
-        return;
-      }
-      row.cells[1].innerHTML = data.status;
+      box.innerHTML = data.examples.map(e => `<span class="example">${esc(Brawlifics.prettyChallenge(e))}</span>`).join('');
+    })
+    .catch(() => { box.innerHTML = ''; });
+}
+
+function handleFormSubmit(event) {
+  event.preventDefault();
+  const errorBox = document.getElementById('settings-error');
+  errorBox.textContent = '';
+  if (form_state.operations.length === 0) {
+    errorBox.textContent = 'Tria com a mínim una operació.';
+    return;
+  }
+  const nameInput = event.target.querySelector('.name');
+  const button = event.target.querySelector('.bo-create');
+  button.disabled = true;
+
+  fetch('/api/game', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ game_id: nameInput.value, ...form_state })
+  })
+    .then(async response => {
+      const data = await response.json();
+      if (response.status === 409) throw new Error('Ja hi ha una sala amb aquest nom.');
+      if (response.status === 422) throw new Error(`Valors no vàlids: ${data.detail}`);
+      if (!response.ok) throw new Error(`Error ${response.status}`);
+      return data;
+    })
+    .then(data => {
+      nameInput.value = '';
+      const card = renderRoom(data);
+      card.classList.add('just-created');
+      card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      setTimeout(() => card.classList.remove('just-created'), 2000);
+    })
+    .catch(error => { errorBox.textContent = error.message; })
+    .finally(() => { button.disabled = false; });
+}
+
+/* ------------------------------------------------------------------ */
+/* Rooms                                                               */
+/* ------------------------------------------------------------------ */
+
+function fetchRooms() {
+  fetch('/api/game')
+    .then(response => response.json())
+    .then(data => {
+      document.getElementById('rooms-grid').innerHTML = '';
+      document.games = {};
+      data.games.forEach(renderRoom);
+      updateRoomCount();
+    })
+    .catch(error => console.error('Error fetching rooms:', error));
+}
+
+function updateRoomCount() {
+  const n = Object.keys(document.games).length;
+  document.getElementById('rooms-count').textContent = n;
+  document.getElementById('rooms-empty').hidden = n > 0;
+}
+
+/** Create or update the card of a room. */
+function renderRoom(game) {
+  document.games[game.game_id] = game;
+  const grid = document.getElementById('rooms-grid');
+  let card = document.getElementById(`room-${game.game_id}`);
+  if (!card) {
+    card = document.createElement('article');
+    card.id = `room-${game.game_id}`;
+    card.className = 'room-card';
+    grid.prepend(card);
+  }
+  const status = STATUS[game.status] || { text: game.status, icon: 'fa-circle' };
+  const length = Math.floor(game.track_length);
+  const link = `${window.location.origin}/game/${encodeURIComponent(game.game_id)}`;
+  const settings = game.settings || { operations: [], level: 0 };
+  const catalog = document.challengeCatalog;
+  const signs = (catalog ? catalog.operations : [])
+    .filter(o => settings.operations.includes(o.op))
+    .map(o => `<span class="op-dot op-${opClass(o.op)}" title="${esc(o.name)}">${o.sign}</span>`).join('');
+  const profile = catalog && settings.profile ? catalog.profiles.find(p => p.id === settings.profile) : null;
+
+  const players = Object.values(game.players || {}).sort((a, b) => b.position - a.position);
+  const playersHtml = players.length === 0
+    ? '<p class="no-players"><i class="fa-solid fa-user-clock"></i> Encara no ha entrat ningú</p>'
+    : players.map((p, i) => `
+      <li class="player-row">
+        <span class="player-rank">${i + 1}</span>
+        <img class="player-avatar" src="${esc(p.image_path || 'images/bs_leon_run.gif')}?first_frame=true" alt="">
+        <span class="player-name">${esc(p.name)}</span>
+        <span class="player-bar"><span style="width:${Math.min(100, (p.position / length) * 100)}%"></span></span>
+        <span class="player-pos">${p.position}/${length}</span>
+      </li>`).join('');
+
+  card.dataset.status = game.status;
+  card.innerHTML = `
+    <header class="room-head">
+      <h3 class="room-name">${esc(game.game_id)}</h3>
+      <span class="status-pill status-${esc(game.status)}"><i class="fa-solid ${status.icon}"></i> ${esc(status.text)}</span>
+    </header>
+    <div class="room-settings-chips">
+      ${profile ? `<span class="room-chip">${PROFILE_ICONS[profile.id] || '⭐'} ${esc(profile.name)}</span>` : '<span class="room-chip"><i class="fa-solid fa-sliders"></i> Personalitzat</span>'}
+      <span class="room-chip">${signs}</span>
+      <span class="room-chip">${stars(settings.level)}</span>
+      <span class="room-chip">${length} <i class="fa-solid fa-flag-checkered"></i></span>
+    </div>
+    <ul class="players">${playersHtml}</ul>
+    <div class="room-link">
+      <a href="/game/${encodeURIComponent(game.game_id)}" target="_blank" rel="noopener">${esc(link)}</a>
+      <button class="icon-btn" data-act="copy" title="Copia l'enllaç"><i class="fa-regular fa-copy"></i></button>
+      <button class="icon-btn" data-act="qr" title="Mostra el codi QR"><i class="fa-solid fa-qrcode"></i></button>
+    </div>
+    <footer class="room-actions">
+      ${game.status === 'waiting'
+        ? `<button class="bo-btn bo-btn-green" data-act="start" ${players.length === 0 ? 'disabled title="Cal com a mínim un jugador"' : ''}><i class="fa-solid fa-play"></i> Comença la cursa</button>`
+        : ''}
+      <button class="bo-btn bo-btn-red icon-only" data-act="delete" title="Esborra la sala"><i class="fa-solid fa-trash"></i></button>
+    </footer>`;
+
+  card.querySelectorAll('[data-act]').forEach(b => b.addEventListener('click', () => {
+    const act = b.dataset.act;
+    if (act === 'copy') copyLink(link, b);
+    if (act === 'qr') showQr(game.game_id, link);
+    if (act === 'start') handleStartGame(game.game_id, b);
+    if (act === 'delete') {
+      confirmAction(`Esborrar la sala ${game.game_id}?`).then(ok => ok && handleDeleteRoom(game.game_id));
+    }
+  }));
+  updateRoomCount();
+  return card;
+}
+
+function copyLink(link, button) {
+  const done = () => {
+    button.innerHTML = '<i class="fa-solid fa-check"></i>';
+    setTimeout(() => { button.innerHTML = '<i class="fa-regular fa-copy"></i>'; }, 1500);
+  };
+  if (navigator.clipboard) {
+    navigator.clipboard.writeText(link).then(done).catch(() => window.prompt("Copia l'enllaç:", link));
+  } else {
+    window.prompt("Copia l'enllaç:", link);
+  }
+}
+
+function showQr(gameId, link) {
+  const box = document.getElementById('qr-code');
+  box.innerHTML = '';
+  document.getElementById('qr-title').textContent = `Sala ${gameId}`;
+  document.getElementById('qr-link').textContent = link;
+  if (window.QRCode) {
+    new QRCode(box, { text: link, width: 320, height: 320, correctLevel: QRCode.CorrectLevel.M });
+  } else {
+    box.textContent = link;
+  }
+  document.getElementById('qr-overlay').hidden = false;
+}
+
+function closeQr() {
+  document.getElementById('qr-overlay').hidden = true;
+}
+
+function handleStartGame(gameId, button) {
+  button.disabled = true;
+  fetch(`/api/game/${encodeURIComponent(gameId)}`, { method: 'POST' })
+    .then(response => response.json())
+    .then(data => {
+      if (data.status !== 'playing') throw new Error('not started');
+      renderRoom(data);
     })
     .catch(error => {
       console.error('Error starting game:', error);
+      button.disabled = false;
     });
 }
 
-/**
- * Handle the deletion of a room.
- * @param {string} game_id - The game ID of the room to delete.
- * @param {HTMLTableRowElement} row - The table row to remove.
- */
-function handleDeleteRoom(game_id, row) {
-  fetch("/api/game/" + game_id, {
-    method: 'DELETE',
-    headers: {
-      'Content-Type': 'application/json'
-    },
-    body: JSON.stringify({ game_id: game_id })
-  })
-    .then(response => response.json())
-    .then(data => {
-      console.debug('Room deleted:', data);
-      row.remove();
+function handleDeleteRoom(gameId) {
+  fetch(`/api/game/${encodeURIComponent(gameId)}`, { method: 'DELETE' })
+    .then(() => {
+      const card = document.getElementById(`room-${gameId}`);
+      if (card) card.remove();
+      delete document.games[gameId];
+      updateRoomCount();
     })
-    .catch(error => {
-      console.error('Error deleting room:', error);
-    });
+    .catch(error => console.error('Error deleting room:', error));
+}
+
+function handleCleanup() {
+  confirmAction('Treure totes les sales acabades?').then(ok => {
+    if (!ok) return;
+    fetch('/api/game', { method: 'PATCH' })
+      .then(() => fetchRooms())
+      .catch(error => console.error('Error cleaning up rooms:', error));
+  });
+}
+
+function handleCloseAll() {
+  confirmAction('Tancar i esborrar TOTES les sales?').then(ok => {
+    if (!ok) return;
+    fetch('/api/game', { method: 'DELETE' })
+      .then(() => fetchRooms())
+      .catch(error => console.error('Error closing rooms:', error));
+  });
 }

@@ -549,77 +549,58 @@ canvas {
   color: #ffcc00;
 }
 
+/* Room settings chips (game page and backoffice) */
 .room-settings {
-  font-family: Arial, Helvetica, sans-serif;
-  font-size: 18px;
-  font-weight: bold;
-  margin: 4px 0 8px;
-}
-
-#race-status .room-settings {
-  color: #ffcc00;
-  text-align: center;
-}
-
-#challenge-settings {
-  border: 2px solid #ffcc00;
-  border-radius: 6px;
-  margin: 12px 0;
-  padding: 8px 16px;
-  color: #ffffff;
-  font-family: Arial, Helvetica, sans-serif;
-  font-size: 16px;
-}
-
-#challenge-settings legend {
-  color: #ffcc00;
-  font-weight: bold;
-  font-size: 20px;
-}
-
-#challenge-settings .setting-row {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
+  justify-content: center;
   gap: 8px;
-  margin: 6px 0;
+  margin: 6px 0 10px;
 }
 
-#challenge-settings .setting-label {
-  min-width: 220px;
-  font-family: Arial, Helvetica, sans-serif;
-  font-size: 16px;
+.room-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 2px solid #000000;
+  background: #1f2b58;
+  color: #ffcc00;
+  font-family: 'Roboto', Arial, sans-serif;
   font-weight: bold;
+  font-size: 15px;
+  box-shadow: 2px 2px 0 #000000;
+}
+
+.room-chip .fa-flag-checkered {
+  color: #ffcc00;
+}
+
+.op-dot {
+  display: inline-grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: 2px solid #000000;
   color: #ffffff;
+  font-family: 'BrawlFont', sans-serif;
+  font-size: 17px;
+  line-height: 1;
+  text-shadow: 1px 1px 0 #000000;
 }
 
-#challenge-settings select,
-#challenge-settings input[type=number] {
-  font-size: 16px;
-  padding: 2px 6px;
+.op-dot.op-add { background: #2fd15a; }
+.op-dot.op-sub { background: #29a8ff; }
+.op-dot.op-mul { background: #ff8c1a; }
+.op-dot.op-div { background: #c04dff; }
+
+.star-off {
+  color: rgba(255, 255, 255, 0.25);
 }
 
-#challenge-settings input[type=number] {
-  width: 5em;
-  font-family: Arial, Helvetica, sans-serif;
+.room-chip .star-off {
+  color: rgba(255, 255, 255, 0.25);
 }
 
-#challenge-settings .op-choice {
-  margin-right: 14px;
-  white-space: nowrap;
-  font-family: Arial, Helvetica, sans-serif;
-  font-size: 16px;
-  color: #ffffff;
-}
-
-#challenge-settings .hint {
-  color: #d2d2d2;
-  font-size: 14px;
-}
-
-#challenge-settings .error {
-  color: #ff6b6b;
-  font-weight: bold;
-  min-height: 1em;
-  margin: 4px 0;
-}

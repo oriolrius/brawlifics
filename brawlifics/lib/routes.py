@@ -177,6 +177,19 @@ async def get_challenge_catalog() -> JSONResponse:
     return JSONResponse(challenges.catalog())
 
 
+@router.get("/api/challenges/examples")
+async def challenge_examples(operations: str = "+,-,*,/", level: int = 3, n: int = 6) -> JSONResponse:
+    """Example challenges for a settings choice (preview in the backoffice)."""
+    try:
+        settings = ChallengeSettings(
+            operations=[op for op in operations.split(",") if op], level=level)
+    except ValidationError as e:
+        detail = "; ".join(err["msg"].removeprefix("Value error, ") for err in e.errors())
+        raise HTTPException(status_code=422, detail=detail)
+    n = max(1, min(n, 12))
+    return JSONResponse({"examples": [challenges.generate(settings) for _ in range(n)]})
+
+
 @router.get("/api/challenges/recommend")
 async def recommend_challenges(age: int) -> JSONResponse:
     """Recommended profile for the age of the youngest player."""
