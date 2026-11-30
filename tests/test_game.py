@@ -4,6 +4,7 @@
 import pytest
 from brawlifics.lib.game import Game
 from brawlifics.lib.player import Player
+from brawlifics.lib.challenges import solve
 
 class TestGame:
     @pytest.fixture
@@ -62,7 +63,7 @@ class TestGame:
         bad_answer = "bad_answer"
         assert player.check_challenge(bad_answer) is False
         # Test correct answer
-        good_answer = str(int(eval(challenge)))  # players type integers (6 / 1 -> "6")
+        good_answer = str(int(solve(challenge)))  # players type integers (6 / 1 -> "6")
         assert player.check_challenge(good_answer) is True
 
 if __name__ == "__main__":

@@ -3,7 +3,7 @@ import httpx
 import paho.mqtt.client as mqtt
 from paho.mqtt.enums import CallbackAPIVersion
 from typing import List
-from brawlifics.lib.utils import safe_eval
+from brawlifics.lib.challenges import solve
 from tests.utils import step
 from brawlifics.lib.config import config
 import logging
@@ -150,7 +150,7 @@ class TestPlayerJourney:
                 game_id = topic.split('/')[-4]
                 player_name = topic.split('/')[-2]
                 logger.info(f"Challenge: {challenge} - [{game_id}/{player_name}]")
-                result = safe_eval(challenge)
+                result = solve(challenge)
                 logger.info(f"Result published: {result} <- [{game_id}/{player_name}]")
                 await self.publish_result(game_id, player_name, result)
             except IndexError:
