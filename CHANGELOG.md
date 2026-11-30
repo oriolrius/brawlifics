@@ -1,3 +1,13 @@
+## v0.12.0 (2026-11-30)
+
+### Feat
+
+- **challenges**: each room has its own operations, difficulty level and race length, with age profiles
+
+### Fix
+
+- **security**: do not write MQTT passwords and HUMAN_CHECK_KEY to the debug log
+
 ## v0.11.0 (2026-11-28)
 
 ### Feat
