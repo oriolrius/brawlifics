@@ -1,3 +1,9 @@
+## v0.16.0 (2026-11-30)
+
+### Feat
+
+- **i18n**: game, backoffice and manual in Catalan, Spanish and English
+
 ## v0.15.1 (2026-11-30)
 
 ### Fix
