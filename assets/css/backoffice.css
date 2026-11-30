@@ -56,7 +56,8 @@ body.bo .bo-logo .brawl-stars-invtext {
 /* ---------- layout ---------- */
 .bo-main {
   max-width: 1180px;
-  margin: 24px auto 0;
+  margin: 0 auto;
+  grid-template-columns: minmax(0, 1fr);
   display: grid;
   gap: 28px;
 }
@@ -605,6 +606,7 @@ body.bo .bo-create:disabled {
 }
 
 .room-card {
+  min-width: 0;
   background: var(--card);
   border: 3px solid var(--ink);
   border-radius: 18px;
@@ -866,11 +868,138 @@ body.bo .ldcv h1 {
   .level-bar { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; }
   .level-name { font-size: 11px; }
   .level-stars { font-size: 12px; letter-spacing: 0; }
-  .rooms-grid { grid-template-columns: 1fr; }
+  .rooms-grid { grid-template-columns: minmax(0, 1fr); }
   .profile-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
   .profile-card { padding: 10px 6px; }
   .profile-name { font-size: 15px; }
   .age-chip { width: 54px; height: 54px; font-size: 20px; }
   body.bo .bo-create { width: 100%; font-size: 26px; }
   .player-row { grid-template-columns: 20px 30px minmax(50px, 1fr) minmax(40px, 1fr) auto; }
+}
+
+/* ---------- tabs ---------- */
+.bo-tabs {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+  margin: 18px -16px 0;
+  padding: 10px 16px 12px;
+  background: rgba(41, 56, 111, 0.92);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+
+.bo-tab {
+  flex: 0 1 280px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  font-family: 'BrawlFont', sans-serif;
+  font-size: 24px;
+  padding: 12px 20px;
+  border: 3px solid var(--ink);
+  border-radius: 16px;
+  box-shadow: 4px 4px 0 var(--ink);
+  background: var(--card);
+  color: var(--text);
+  cursor: pointer;
+  transition: transform 0.12s ease, box-shadow 0.12s ease, background 0.15s ease;
+}
+
+.bo-tab:hover {
+  transform: translate(-2px, -2px);
+  box-shadow: 6px 6px 0 var(--ink);
+}
+
+.bo-tab.active {
+  background: var(--yellow);
+  color: var(--ink);
+  transform: translateY(-2px);
+}
+
+.bo-tab .count-badge {
+  min-width: 30px;
+  height: 30px;
+  font-size: 16px;
+  border-width: 2px;
+  background: var(--navy-deep);
+  color: var(--yellow);
+}
+
+.bo-tab.active .count-badge {
+  background: var(--ink);
+}
+
+.live-dot {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--green);
+  border: 2px solid var(--ink);
+  animation: pulse 1.2s ease-in-out infinite;
+}
+
+.live-dot[hidden] {
+  display: none;
+}
+
+.bo-main {
+  margin-top: 12px;
+}
+
+.bo-panel {
+  animation: panel-in 0.2s ease;
+}
+
+.bo-panel[hidden] {
+  display: none;
+}
+
+@keyframes panel-in {
+  from { opacity: 0; transform: translateY(8px); }
+}
+
+.rooms-head {
+  justify-content: flex-end;
+}
+
+.rooms-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+
+.rooms-empty[hidden] {
+  display: none;
+}
+
+.rooms-empty p {
+  margin: 0;
+}
+
+.qr-hint {
+  color: var(--green);
+  font-weight: bold;
+  font-size: 16px;
+  max-width: 360px;
+  margin: 0 auto 14px;
+  text-shadow: 1px 1px 0 var(--ink);
+}
+
+.qr-hint[hidden] {
+  display: none;
+}
+
+@media (max-width: 720px) {
+  .bo-tabs { gap: 8px; margin-top: 10px; }
+  .bo-tab { flex: 1 1 0; font-size: 18px; padding: 10px 8px; gap: 6px; }
+}
+
+.rooms-head[hidden] {
+  display: none;
 }

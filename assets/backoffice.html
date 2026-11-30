@@ -36,6 +36,7 @@
   <div id="qr-overlay" class="qr-overlay" hidden>
     <div class="qr-box">
       <h2 id="qr-title"></h2>
+      <p id="qr-hint" class="qr-hint" hidden><i class="fa-solid fa-circle-check"></i> Sala creada! Mostra aquest codi als alumnes perquè hi entrin amb la tauleta.</p>
       <div id="qr-code"></div>
       <p id="qr-link"></p>
       <button class="bo-btn bo-btn-yellow" id="qr-close"><i class="fa-solid fa-xmark"></i> Tanca</button>
@@ -47,7 +48,19 @@
     <p class="brawl-stars-subtext bo-sub">Sales de joc</p>
   </header>
 
+  <nav class="bo-tabs" role="tablist" aria-label="Backoffice">
+    <button type="button" class="bo-tab" role="tab" id="tab-new" data-tab="new" aria-controls="panel-new">
+      <i class="fa-solid fa-plus"></i> Nova sala
+    </button>
+    <button type="button" class="bo-tab" role="tab" id="tab-rooms" data-tab="rooms" aria-controls="panel-rooms">
+      <i class="fa-solid fa-flag-checkered"></i> Sales
+      <span id="tab-rooms-count" class="count-badge">0</span>
+      <span id="tab-rooms-live" class="live-dot" hidden title="Hi ha una cursa en marxa"></span>
+    </button>
+  </nav>
+
   <main class="bo-main">
+    <div class="bo-panel" role="tabpanel" id="panel-new" aria-labelledby="tab-new">
     <form id="add-room-form" class="bo-card new-room" autocomplete="off">
       <h2 class="bo-card-title"><i class="fa-solid fa-flag-checkered"></i> Nova sala</h2>
 
@@ -88,18 +101,23 @@
       <p id="settings-error" class="bo-error" role="alert"></p>
       <button type="submit" class="submit-button bo-create"><i class="fa-solid fa-plus"></i> Crear la sala</button>
     </form>
+    </div>
 
+    <div class="bo-panel" role="tabpanel" id="panel-rooms" aria-labelledby="tab-rooms">
     <section class="rooms">
       <div class="rooms-head">
-        <h2 class="bo-section-title">Sales <span id="rooms-count" class="count-badge">0</span></h2>
         <div class="rooms-tools">
           <button class="bo-btn" id="cleanup-button" title="Treu les sales acabades"><i class="fa-solid fa-broom"></i> Neteja les acabades</button>
           <button class="bo-btn bo-btn-red" id="close-all-button" title="Tanca totes les sales"><i class="fa-solid fa-trash-can"></i> Tanca-les totes</button>
         </div>
       </div>
       <div id="rooms-grid" class="rooms-grid"></div>
-      <p id="rooms-empty" class="rooms-empty"><i class="fa-regular fa-face-smile"></i> Encara no hi ha cap sala. Crea'n una amb el formulari.</p>
+      <div id="rooms-empty" class="rooms-empty">
+        <p><i class="fa-regular fa-face-smile"></i> Encara no hi ha cap sala.</p>
+        <button type="button" class="bo-btn bo-btn-yellow" data-goto="new"><i class="fa-solid fa-plus"></i> Crea una sala</button>
+      </div>
     </section>
+    </div>
   </main>
 
   <footer id="version-footer" class="bo-footer"></footer>

@@ -42,6 +42,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (clean !== nameInput.value) nameInput.value = clean;
   });
 
+  setupTabs();
   setupChallengeSettings();
   form.addEventListener('submit', handleFormSubmit);
   document.getElementById('cleanup-button').addEventListener('click', handleCleanup);
@@ -75,6 +76,55 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   });
 });
+
+/* ------------------------------------------------------------------ */
+/* Tabs: "Nova sala" and "Sales"                                       */
+/* ------------------------------------------------------------------ */
+
+const TAB_HASH = { new: '#nova', rooms: '#sales' };
+
+function storedTab() {
+  try { return localStorage.getItem('bo-tab'); } catch (e) { return null; }
+}
+
+function tabFromHash() {
+  return Object.keys(TAB_HASH).find(k => TAB_HASH[k] === window.location.hash) || null;
+}
+
+function setupTabs() {
+  const tabs = [...document.querySelectorAll('.bo-tab')];
+  tabs.forEach(tab => {
+    tab.addEventListener('click', () => showTab(tab.dataset.tab));
+    tab.addEventListener('keydown', e => {
+      // Left/right arrows move between the tabs (WAI-ARIA tabs pattern).
+      if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+      const next = tabs[(tabs.indexOf(tab) + (e.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length];
+      showTab(next.dataset.tab);
+      next.focus();
+    });
+  });
+  document.querySelectorAll('[data-goto]').forEach(b => b.addEventListener('click', () => showTab(b.dataset.goto)));
+  window.addEventListener('hashchange', () => { const t = tabFromHash(); if (t) showTab(t); });
+  // The hash wins; then the last tab used; the rooms tab when rooms exist is decided in fetchRooms().
+  showTab(tabFromHash() || storedTab() || 'new');
+}
+
+function showTab(name) {
+  document.querySelectorAll('.bo-tab').forEach(tab => {
+    const on = tab.dataset.tab === name;
+    tab.classList.toggle('active', on);
+    tab.setAttribute('aria-selected', on);
+    tab.tabIndex = on ? 0 : -1;
+  });
+  document.querySelectorAll('.bo-panel').forEach(panel => {
+    panel.hidden = panel.id !== `panel-${name}`;
+  });
+  if (window.location.hash !== TAB_HASH[name]) {
+    history.replaceState(null, '', TAB_HASH[name]);
+  }
+  try { localStorage.setItem('bo-tab', name); } catch (e) { /* private mode */ }
+  document.currentTab = name;
+}
 
 /* ------------------------------------------------------------------ */
 /* New room form                                                       */
@@ -296,10 +346,13 @@ function handleFormSubmit(event) {
     })
     .then(data => {
       nameInput.value = '';
+      // Next step for the teacher: share the room. Go to "Sales" and show the QR code.
+      showTab('rooms');
       const card = renderRoom(data);
       card.classList.add('just-created');
       card.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      setTimeout(() => card.classList.remove('just-created'), 2000);
+      setTimeout(() => card.classList.remove('just-created'), 2500);
+      showQr(data.game_id, `${window.location.origin}/game/${encodeURIComponent(data.game_id)}`, true);
     })
     .catch(error => { errorBox.textContent = error.message; })
     .finally(() => { button.disabled = false; });
@@ -317,14 +370,21 @@ function fetchRooms() {
       document.games = {};
       data.games.forEach(renderRoom);
       updateRoomCount();
+      // First visit (no hash, no stored tab): open "Sales" when rooms exist.
+      if (!document.roomsLoaded && !tabFromHash() && !storedTab() && data.games.length > 0) {
+        showTab('rooms');
+      }
+      document.roomsLoaded = true;
     })
     .catch(error => console.error('Error fetching rooms:', error));
 }
 
 function updateRoomCount() {
-  const n = Object.keys(document.games).length;
-  document.getElementById('rooms-count').textContent = n;
-  document.getElementById('rooms-empty').hidden = n > 0;
+  const games = Object.values(document.games);
+  document.getElementById('tab-rooms-count').textContent = games.length;
+  document.getElementById('tab-rooms-live').hidden = !games.some(g => g.status === 'playing');
+  document.getElementById('rooms-empty').hidden = games.length > 0;
+  document.querySelector('.rooms-head').hidden = games.length === 0;
 }
 
 /** Create or update the card of a room. */
@@ -410,7 +470,8 @@ function copyLink(link, button) {
   }
 }
 
-function showQr(gameId, link) {
+function showQr(gameId, link, created = false) {
+  document.getElementById('qr-hint').hidden = !created;
   const box = document.getElementById('qr-code');
   box.innerHTML = '';
   document.getElementById('qr-title').textContent = `Sala ${gameId}`;

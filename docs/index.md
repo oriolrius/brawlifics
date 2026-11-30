@@ -20,18 +20,23 @@ A cada pàgina del joc hi ha el botó **Ajuda** (a dalt a la dreta). Obre aquest
 
 ## Per al professor: preparar una partida
 
+El backoffice té dues pestanyes: **Nova sala** (crear una sala) i **Sales** (les sales que ja
+existeixen). La pestanya Sales mostra quantes sales hi ha, i un punt verd quan hi ha una cursa en marxa.
+El backoffice recorda l'última pestanya, i pots obrir-ne una directament amb `/backoffice/#nova` o
+`/backoffice/#sales`.
+
 1. Obre el **backoffice**: `/backoffice/`.
-2. A **Nova sala**, escriu un nom per a la sala (només lletres i números, per exemple `classe1`).
-   Si el deixes buit, el joc dona un número de 3 xifres. Dues sales no poden tenir el mateix nom.
+2. A la pestanya **Nova sala**, escriu un nom per a la sala (només lletres i números, per exemple
+   `classe1`). Si el deixes buit, el joc dona un número de 3 xifres. Dues sales no poden tenir el mateix nom.
 3. Fes clic a l'**edat del jugador més petit**. El joc tria el perfil recomanat. Si vols, canvia
    les operacions, la dificultat o la llargada (mira la secció següent).
 4. Mira **Així seran els reptes**: són exemples reals amb els valors que has triat.
-5. Fes clic a **Crear la sala**. La sala surt a **Sales**, amb els seus reptes.
-6. Dona l'enllaç als alumnes: el botó <i>copia</i> copia l'enllaç, i el botó **QR** mostra un codi
-   QR gran per a la pantalla de la classe (els alumnes l'escanegen amb la tauleta).
-7. Espera que els jugadors entrin a la sala (màxim 6). Surten amb el seu personatge.
-8. Fes clic a **Comença la cursa**. Durant la cursa, la sala mostra una barra de progrés per a cada jugador.
-9. Al final, fes clic a **Neteja les acabades** per treure les sales acabades.
+5. Fes clic a **Crear la sala**. El backoffice passa a la pestanya **Sales** i mostra el **codi QR**
+   de la sala nova: posa'l a la pantalla de la classe i els alumnes l'escanegen amb la tauleta.
+   També pots copiar l'enllaç amb el botó <i>copia</i>, o tornar a obrir el QR amb el botó **QR**.
+6. Espera que els jugadors entrin a la sala (màxim 6). Surten amb el seu personatge.
+7. Fes clic a **Comença la cursa**. Durant la cursa, la sala mostra una barra de progrés per a cada jugador.
+8. Al final, fes clic a **Neteja les acabades** per treure les sales acabades.
 
 ![Backoffice: nova sala amb el perfil per edat, les operacions, la dificultat i exemples de reptes](img/05-backoffice.png)
 
