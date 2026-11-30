@@ -5,7 +5,7 @@ authors = [
   {name = "Oriol Rius", email = "oriol@joor.net"},
   {name = "Néstor López", email = "nestor@nstlopez.com"},
   ]
-version = "0.13.0"
+version = "0.14.0"
 readme = "README.md"
 requires-python = "~=3.13"
 dependencies = [

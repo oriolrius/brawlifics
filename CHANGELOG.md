@@ -1,3 +1,9 @@
+## v0.14.0 (2026-11-30)
+
+### Feat
+
+- **challenges**: unit conversions (length, mass, capacity, time) as a new operation with 5 levels
+
 ## v0.13.0 (2026-11-30)
 
 ### Feat
