@@ -3,9 +3,9 @@
 const PROFILE_ICONS = { "p5-1r": "🐣", "2n-3r": "🧒", "3r-4t": "🎒", "5e-6e": "🚀", "eso": "🎓" };
 const AGES = [5, 6, 7, 8, 9, 10, 11, 12];
 const STATUS = {
-  waiting: { text: "Esperant jugadors", icon: "fa-hourglass-half" },
-  playing: { text: "En cursa", icon: "fa-person-running" },
-  finished: { text: "Acabada", icon: "fa-trophy" },
+  waiting: { key: "bo.status_waiting", icon: "fa-hourglass-half" },
+  playing: { key: "bo.status_playing", icon: "fa-person-running" },
+  finished: { key: "bo.status_finished", icon: "fa-trophy" },
 };
 
 function get_config() {
@@ -28,7 +28,7 @@ function esc(text) {
  * ldcover takes the modal out of the page until it opens, so we keep a reference
  * to the text element (document.confirmText) from before ldcover starts.
  */
-function confirmAction(text, okLabel = 'Sí') {
+function confirmAction(text, okLabel = I18N.t('bo.yes')) {
   document.confirmText.textContent = text;
   document.confirmOk.innerHTML = `<i class="fa-solid fa-check"></i> ${esc(okLabel)}`;
   return document.ldcv.get().then(ret => ret == 1);
@@ -140,7 +140,7 @@ function showTab(name) {
 const form_state = { profile: null, operations: [], level: 3, track_length: 10 };
 
 function setupChallengeSettings() {
-  fetch('/api/challenges')
+  fetch(`/api/challenges?lang=${I18N.lang}`)
     .then(response => response.json())
     .then(catalog => {
       document.challengeCatalog = catalog;
@@ -156,7 +156,7 @@ function setupChallengeSettings() {
     .catch(error => {
       fetchRooms();
       console.error('Error loading challenge catalog:', error);
-      document.getElementById('settings-error').textContent = "No s'han pogut carregar els reptes. Torna a carregar la pàgina.";
+      document.getElementById('settings-error').textContent = I18N.t('bo.catalog_err');
     });
 }
 
@@ -173,7 +173,7 @@ function buildAges() {
   const box = document.getElementById('ages');
   AGES.forEach(age => {
     const label = age === 12 ? '12+' : `${age}`;
-    const b = chip('age-chip', `${label}<small>anys</small>`, () => onAgeChosen(age));
+    const b = chip('age-chip', `${label}<small>${I18N.t('bo.years')}</small>`, () => onAgeChosen(age));
     b.dataset.age = age;
     box.appendChild(b);
   });
@@ -228,7 +228,7 @@ function buildLevels(catalog) {
 function buildLengths(catalog) {
   const box = document.getElementById('lengths');
   catalog.track_lengths.forEach(n => {
-    const b = chip('length-pill', `<b>${n}</b> respostes<span class="length-track">${'<i></i>'.repeat(n / 5)}</span>`, () => {
+    const b = chip('length-pill', `<b>${n}</b> ${I18N.t('bo.answers')}<span class="length-track">${'<i></i>'.repeat(n / 5)}</span>`, () => {
       form_state.track_length = n;
       onSettingsEdited();
     });
@@ -306,7 +306,7 @@ function refreshForm() {
     list.appendChild(item);
   });
   document.getElementById('settings-error').textContent =
-    s.operations.length === 0 ? 'Tria com a mínim una operació.' : '';
+    s.operations.length === 0 ? I18N.t('bo.choose_op') : '';
   updateExamples();
 }
 
@@ -332,7 +332,7 @@ function handleFormSubmit(event) {
   const errorBox = document.getElementById('settings-error');
   errorBox.textContent = '';
   if (form_state.operations.length === 0) {
-    errorBox.textContent = 'Tria com a mínim una operació.';
+    errorBox.textContent = I18N.t('bo.choose_op');
     return;
   }
   const nameInput = event.target.querySelector('.name');
@@ -346,8 +346,8 @@ function handleFormSubmit(event) {
   })
     .then(async response => {
       const data = await response.json();
-      if (response.status === 409) throw new Error('Ja hi ha una sala amb aquest nom.');
-      if (response.status === 422) throw new Error(`Valors no vàlids: ${data.detail}`);
+      if (response.status === 409) throw new Error(I18N.t('bo.dup_room'));
+      if (response.status === 422) throw new Error(I18N.t('bo.bad_values', { d: data.detail }));
       if (!response.ok) throw new Error(`Error ${response.status}`);
       return data;
     })
@@ -405,7 +405,8 @@ function renderRoom(game) {
     card.className = 'room-card';
     grid.prepend(card);
   }
-  const status = STATUS[game.status] || { text: game.status, icon: 'fa-circle' };
+  const statusInfo = STATUS[game.status];
+  const status = statusInfo ? { text: I18N.t(statusInfo.key), icon: statusInfo.icon } : { text: game.status, icon: 'fa-circle' };
   const length = Math.floor(game.track_length);
   const link = `${window.location.origin}/game/${encodeURIComponent(game.game_id)}`;
   const settings = game.settings || { operations: [], level: 0 };
@@ -417,7 +418,7 @@ function renderRoom(game) {
 
   const players = Object.values(game.players || {}).sort((a, b) => b.position - a.position);
   const playersHtml = players.length === 0
-    ? '<p class="no-players"><i class="fa-solid fa-user-clock"></i> Encara no ha entrat ningú</p>'
+    ? `<p class="no-players"><i class="fa-solid fa-user-clock"></i> ${esc(I18N.t('bo.no_players'))}</p>`
     : players.map((p, i) => `
       <li class="player-row">
         <span class="player-rank">${i + 1}</span>
@@ -434,7 +435,7 @@ function renderRoom(game) {
       <span class="status-pill status-${esc(game.status)}"><i class="fa-solid ${status.icon}"></i> ${esc(status.text)}</span>
     </header>
     <div class="room-settings-chips">
-      ${profile ? `<span class="room-chip">${PROFILE_ICONS[profile.id] || '⭐'} ${esc(profile.name)}</span>` : '<span class="room-chip"><i class="fa-solid fa-sliders"></i> Personalitzat</span>'}
+      ${profile ? `<span class="room-chip">${PROFILE_ICONS[profile.id] || '⭐'} ${esc(profile.name)}</span>` : `<span class="room-chip"><i class="fa-solid fa-sliders"></i> ${esc(I18N.t('bo.custom'))}</span>`}
       <span class="room-chip">${signs}</span>
       <span class="room-chip">${stars(settings.level)}</span>
       <span class="room-chip">${length} <i class="fa-solid fa-flag-checkered"></i></span>
@@ -442,14 +443,14 @@ function renderRoom(game) {
     <ul class="players">${playersHtml}</ul>
     <div class="room-link">
       <a href="/game/${encodeURIComponent(game.game_id)}" target="_blank" rel="noopener">${esc(link)}</a>
-      <button class="icon-btn" data-act="copy" title="Copia l'enllaç"><i class="fa-regular fa-copy"></i></button>
-      <button class="icon-btn" data-act="qr" title="Mostra el codi QR"><i class="fa-solid fa-qrcode"></i></button>
+      <button class="icon-btn" data-act="copy" title="${esc(I18N.t('bo.copy_link'))}"><i class="fa-regular fa-copy"></i></button>
+      <button class="icon-btn" data-act="qr" title="${esc(I18N.t('bo.show_qr'))}"><i class="fa-solid fa-qrcode"></i></button>
     </div>
     <footer class="room-actions">
       ${game.status === 'waiting'
-        ? `<button class="bo-btn bo-btn-green" data-act="start" ${players.length === 0 ? 'disabled title="Cal com a mínim un jugador"' : ''}><i class="fa-solid fa-play"></i> Comença la cursa</button>`
+        ? `<button class="bo-btn bo-btn-green" data-act="start" ${players.length === 0 ? `disabled title="${esc(I18N.t('bo.need_player'))}"` : ''}><i class="fa-solid fa-play"></i> ${esc(I18N.t('bo.start'))}</button>`
         : ''}
-      <button class="bo-btn bo-btn-red icon-only" data-act="delete" title="Esborra la sala"><i class="fa-solid fa-trash"></i></button>
+      <button class="bo-btn bo-btn-red icon-only" data-act="delete" title="${esc(I18N.t('bo.delete_room'))}"><i class="fa-solid fa-trash"></i></button>
     </footer>`;
 
   card.querySelectorAll('[data-act]').forEach(b => b.addEventListener('click', () => {
@@ -458,7 +459,7 @@ function renderRoom(game) {
     if (act === 'qr') showQr(game.game_id, link);
     if (act === 'start') handleStartGame(game.game_id, b);
     if (act === 'delete') {
-      confirmAction(`Esborrar la sala ${game.game_id}?`, 'Sí, esborra-la').then(ok => ok && handleDeleteRoom(game.game_id));
+      confirmAction(I18N.t('bo.confirm_delete', { id: game.game_id }), I18N.t('bo.yes_delete')).then(ok => ok && handleDeleteRoom(game.game_id));
     }
   }));
   updateRoomCount();
@@ -471,9 +472,9 @@ function copyLink(link, button) {
     setTimeout(() => { button.innerHTML = '<i class="fa-regular fa-copy"></i>'; }, 1500);
   };
   if (navigator.clipboard) {
-    navigator.clipboard.writeText(link).then(done).catch(() => window.prompt("Copia l'enllaç:", link));
+    navigator.clipboard.writeText(link).then(done).catch(() => window.prompt(I18N.t('bo.copy_prompt'), link));
   } else {
-    window.prompt("Copia l'enllaç:", link);
+    window.prompt(I18N.t('bo.copy_prompt'), link);
   }
 }
 
@@ -481,7 +482,7 @@ function showQr(gameId, link, created = false) {
   document.getElementById('qr-hint').hidden = !created;
   const box = document.getElementById('qr-code');
   box.innerHTML = '';
-  document.getElementById('qr-title').textContent = `Sala ${gameId}`;
+  document.getElementById('qr-title').textContent = I18N.t('bo.room_n', { id: gameId });
   document.getElementById('qr-link').textContent = link;
   if (window.QRCode) {
     new QRCode(box, { text: link, width: 320, height: 320, correctLevel: QRCode.CorrectLevel.M });
@@ -521,7 +522,7 @@ function handleDeleteRoom(gameId) {
 }
 
 function handleCleanup() {
-  confirmAction('Treure totes les sales acabades?', 'Sí, neteja-les').then(ok => {
+  confirmAction(I18N.t('bo.confirm_cleanup'), I18N.t('bo.yes_cleanup')).then(ok => {
     if (!ok) return;
     fetch('/api/game', { method: 'PATCH' })
       .then(() => fetchRooms())
@@ -530,7 +531,7 @@ function handleCleanup() {
 }
 
 function handleCloseAll() {
-  confirmAction('Tancar i esborrar TOTES les sales?', 'Sí, tanca-les totes').then(ok => {
+  confirmAction(I18N.t('bo.confirm_close_all'), I18N.t('bo.yes_close_all')).then(ok => {
     if (!ok) return;
     fetch('/api/game', { method: 'DELETE' })
       .then(() => fetchRooms())

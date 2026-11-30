@@ -524,11 +524,50 @@ canvas {
 }
 
 /* Help link, on every page */
-.help-link {
+.top-bar {
   position: fixed;
   top: 10px;
   right: 10px;
   z-index: 1000;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.lang-switch {
+  display: inline-flex;
+  border-radius: 18px;
+  overflow: hidden;
+  border: 2px solid #ffcc00;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
+}
+
+.lang-switch button {
+  border: none;
+  background: #1f2b58;
+  color: #ffcc00;
+  font-family: Arial, Helvetica, sans-serif;
+  font-size: 13px;
+  font-weight: bold;
+  padding: 5px 9px;
+  cursor: pointer;
+}
+
+.lang-switch button + button {
+  border-left: 1px solid rgba(255, 204, 0, 0.4);
+}
+
+.lang-switch button.active {
+  background: #ffcc00;
+  color: #29386f;
+}
+
+.lang-switch button:hover:not(.active) {
+  background: #34477f;
+}
+
+.help-link {
+  display: inline-block;
   padding: 6px 12px;
   border-radius: 18px;
   background-color: #ffcc00;
@@ -605,3 +644,64 @@ canvas {
   color: rgba(255, 255, 255, 0.25);
 }
 
+
+/* Challenge text: one line, smaller font for long unit challenges */
+#challenge {
+  white-space: nowrap;
+}
+
+#challenge.long {
+  font-size: 1.5em;
+}
+
+/* "What is your name?" dialog in the game style */
+#name-modal .base .inner {
+  background: #34477f;
+  border: 4px solid #000000;
+  border-radius: 20px;
+  box-shadow: 8px 8px 0 #000000;
+  width: min(520px, 92vw);
+  box-sizing: border-box;
+}
+
+#name-modal h1 {
+  color: #ffcc00;
+  font-family: 'BrawlFont', sans-serif;
+  font-style: normal;
+  text-shadow: 3px 3px 0 #000000;
+  margin: 0 0 12px;
+}
+
+#name-modal #name {
+  box-sizing: border-box;
+  padding: 8px 14px;
+  border: 3px solid #000000;
+  border-radius: 12px;
+  box-shadow: 3px 3px 0 #000000;
+}
+
+#name-modal .button-container {
+  gap: 16px;
+}
+
+#name-modal .button {
+  flex: 1;
+  font-family: 'BrawlFont', sans-serif;
+  font-size: 22px;
+  padding: 10px 18px;
+  border: 3px solid #000000;
+  border-radius: 12px;
+  box-shadow: 3px 3px 0 #000000;
+  cursor: pointer;
+}
+
+#name-modal .button.cancel {
+  background: #3e5394;
+  color: #ffffff;
+}
+
+#name-modal .button.ok {
+  background: hsl(103, 100%, 50%);
+  color: #ffffff;
+  text-shadow: 1px 1px 0 #000000;
+}

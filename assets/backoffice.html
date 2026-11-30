@@ -1,11 +1,12 @@
 <!DOCTYPE html>
-<html lang="ca">
+<html lang="ca" data-i18n-doc-title="bo.page_title">
 
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Brawlifics · Sales de joc</title>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.1/css/all.min.css">
+  <script src="js/i18n.js"></script>
   <script src="js/version.js"></script>
   <script src="js/backoffice.js"></script>
   <script src="https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js" type="text/javascript"></script>
@@ -23,10 +24,10 @@
     <div class="base">
       <div class="inner card">
         <div class="card-body">
-          <h1 id="confirm-text">N'estàs segur?</h1>
+          <h1 id="confirm-text" data-i18n="bo.confirm_default">N'estàs segur?</h1>
           <div class="button-container">
-            <button data-ldcv-set="0" class="button cancel">Cancel·la</button>
-            <button data-ldcv-set="1" class="button ok">Sí</button>
+            <button data-ldcv-set="0" class="button cancel" data-i18n="bo.cancel">Cancel·la</button>
+            <button data-ldcv-set="1" class="button ok" data-i18n="bo.yes">Sí</button>
           </div>
         </div>
       </div>
@@ -36,70 +37,70 @@
   <div id="qr-overlay" class="qr-overlay" hidden>
     <div class="qr-box">
       <h2 id="qr-title"></h2>
-      <p id="qr-hint" class="qr-hint" hidden><i class="fa-solid fa-circle-check"></i> Sala creada! Mostra aquest codi als alumnes perquè hi entrin amb la tauleta.</p>
+      <p id="qr-hint" class="qr-hint" hidden><i class="fa-solid fa-circle-check"></i> <span data-i18n="bo.qr_hint">Sala creada!</span></p>
       <div id="qr-code"></div>
       <p id="qr-link"></p>
-      <button class="bo-btn bo-btn-yellow" id="qr-close"><i class="fa-solid fa-xmark"></i> Tanca</button>
+      <button class="bo-btn bo-btn-yellow" id="qr-close"><i class="fa-solid fa-xmark"></i> <span data-i18n="bo.close">Tanca</span></button>
     </div>
   </div>
 
   <header class="bo-header">
     <h1 class="brawl-stars-text bo-logo">BrawL<i class="brawl-stars-invtext">ific$</i></h1>
-    <p class="brawl-stars-subtext bo-sub">Sales de joc</p>
+    <p class="brawl-stars-subtext bo-sub" data-i18n="bo.sub">Sales de joc</p>
   </header>
 
   <nav class="bo-tabs" role="tablist" aria-label="Backoffice">
     <button type="button" class="bo-tab" role="tab" id="tab-new" data-tab="new" aria-controls="panel-new">
-      <i class="fa-solid fa-plus"></i> Nova sala
+      <i class="fa-solid fa-plus"></i> <span data-i18n="bo.tab_new">Nova sala</span>
     </button>
     <button type="button" class="bo-tab" role="tab" id="tab-rooms" data-tab="rooms" aria-controls="panel-rooms">
-      <i class="fa-solid fa-flag-checkered"></i> Sales
+      <i class="fa-solid fa-flag-checkered"></i> <span data-i18n="bo.tab_rooms">Sales</span>
       <span id="tab-rooms-count" class="count-badge">0</span>
-      <span id="tab-rooms-live" class="live-dot" hidden title="Hi ha una cursa en marxa"></span>
+      <span id="tab-rooms-live" class="live-dot" hidden data-i18n-title="bo.live"></span>
     </button>
   </nav>
 
   <main class="bo-main">
     <div class="bo-panel" role="tabpanel" id="panel-new" aria-labelledby="tab-new">
     <form id="add-room-form" class="bo-card new-room" autocomplete="off">
-      <h2 class="bo-card-title"><i class="fa-solid fa-flag-checkered"></i> Nova sala</h2>
+      <h2 class="bo-card-title"><i class="fa-solid fa-flag-checkered"></i> <span data-i18n="bo.tab_new">Nova sala</span></h2>
 
       <section class="bo-step">
-        <h3><span class="step-n">1</span> Nom de la sala</h3>
-        <input type="text" class="name bo-input" name="name" maxlength="20" placeholder="per exemple classe3a (opcional)">
+        <h3><span class="step-n">1</span> <span data-i18n="bo.step1">Nom de la sala</span></h3>
+        <input type="text" class="name bo-input" name="name" maxlength="20" placeholder="per exemple classe3a (opcional)" data-i18n-placeholder="bo.name_ph">
       </section>
 
       <section class="bo-step">
-        <h3><span class="step-n">2</span> Quants anys té el jugador més petit?</h3>
-        <div id="ages" class="age-chips" role="group" aria-label="Edat"></div>
-        <div id="profiles" class="profile-cards" role="radiogroup" aria-label="Perfil"></div>
-        <p class="custom-badge" id="custom-badge" hidden><i class="fa-solid fa-sliders"></i> Personalitzat: has canviat els valors del perfil</p>
+        <h3><span class="step-n">2</span> <span data-i18n="bo.step2">Quants anys té el jugador més petit?</span></h3>
+        <div id="ages" class="age-chips" role="group" data-i18n-title="bo.age"></div>
+        <div id="profiles" class="profile-cards" role="radiogroup" data-i18n-title="bo.profile"></div>
+        <p class="custom-badge" id="custom-badge" hidden><i class="fa-solid fa-sliders"></i> <span data-i18n="bo.custom_badge">Personalitzat</span></p>
       </section>
 
       <section class="bo-step">
-        <h3><span class="step-n">3</span> Operacions</h3>
-        <div id="operations" class="op-tiles" role="group" aria-label="Operacions"></div>
+        <h3><span class="step-n">3</span> <span data-i18n="bo.step3">Operacions</span></h3>
+        <div id="operations" class="op-tiles" role="group" data-i18n-title="bo.step3"></div>
       </section>
 
       <section class="bo-step">
-        <h3><span class="step-n">4</span> Dificultat</h3>
-        <div id="levels" class="level-bar" role="radiogroup" aria-label="Nivell"></div>
+        <h3><span class="step-n">4</span> <span data-i18n="bo.step4">Dificultat</span></h3>
+        <div id="levels" class="level-bar" role="radiogroup" data-i18n-title="bo.step4"></div>
         <ul id="level-details" class="level-details"></ul>
       </section>
 
       <section class="bo-step">
-        <h3><span class="step-n">5</span> Llargada de la cursa</h3>
-        <div id="lengths" class="length-pills" role="radiogroup" aria-label="Llargada"></div>
+        <h3><span class="step-n">5</span> <span data-i18n="bo.step5">Llargada de la cursa</span></h3>
+        <div id="lengths" class="length-pills" role="radiogroup" data-i18n-title="bo.step5"></div>
       </section>
 
       <section class="preview">
-        <h3><i class="fa-solid fa-eye"></i> Així seran els reptes</h3>
+        <h3><i class="fa-solid fa-eye"></i> <span data-i18n="bo.preview">Així seran els reptes</span></h3>
         <div id="examples" class="examples"></div>
-        <button type="button" class="bo-link" id="more-examples"><i class="fa-solid fa-rotate"></i> Altres exemples</button>
+        <button type="button" class="bo-link" id="more-examples"><i class="fa-solid fa-rotate"></i> <span data-i18n="bo.more_examples">Altres exemples</span></button>
       </section>
 
       <p id="settings-error" class="bo-error" role="alert"></p>
-      <button type="submit" class="submit-button bo-create"><i class="fa-solid fa-plus"></i> Crear la sala</button>
+      <button type="submit" class="submit-button bo-create"><i class="fa-solid fa-plus"></i> <span data-i18n="bo.create">Crear la sala</span></button>
     </form>
     </div>
 
@@ -107,14 +108,14 @@
     <section class="rooms">
       <div class="rooms-head">
         <div class="rooms-tools">
-          <button class="bo-btn" id="cleanup-button" title="Treu les sales acabades"><i class="fa-solid fa-broom"></i> Neteja les acabades</button>
-          <button class="bo-btn bo-btn-red" id="close-all-button" title="Tanca totes les sales"><i class="fa-solid fa-trash-can"></i> Tanca-les totes</button>
+          <button class="bo-btn" id="cleanup-button" data-i18n-title="bo.cleanup_title"><i class="fa-solid fa-broom"></i> <span data-i18n="bo.cleanup">Neteja les acabades</span></button>
+          <button class="bo-btn bo-btn-red" id="close-all-button" data-i18n-title="bo.close_all_title"><i class="fa-solid fa-trash-can"></i> <span data-i18n="bo.close_all">Tanca-les totes</span></button>
         </div>
       </div>
       <div id="rooms-grid" class="rooms-grid"></div>
       <div id="rooms-empty" class="rooms-empty">
-        <p><i class="fa-regular fa-face-smile"></i> Encara no hi ha cap sala.</p>
-        <button type="button" class="bo-btn bo-btn-yellow" data-goto="new"><i class="fa-solid fa-plus"></i> Crea una sala</button>
+        <p><i class="fa-regular fa-face-smile"></i> <span data-i18n="bo.empty">Encara no hi ha cap sala.</span></p>
+        <button type="button" class="bo-btn bo-btn-yellow" data-goto="new"><i class="fa-solid fa-plus"></i> <span data-i18n="bo.create_one">Crea una sala</span></button>
       </div>
     </section>
     </div>

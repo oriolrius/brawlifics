@@ -24,11 +24,19 @@ Brawlifics is a math-based racing game that combines Brawl Stars characters with
 
 [![Video: HowTo](https://img.youtube.com/vi/jG4_qs6_E4E/0.jpg)](https://www.youtube.com/watch?v=jG4_qs6_E4E)
 
+## Languages
+
+The game, the backoffice and the manual are in **Catalan**, **Spanish** and **English**.
+The **CA · ES · EN** buttons (top right) change the language; `?lang=xx` in a link also works.
+The first visit uses the browser language. Texts: `assets/js/i18n.js` and `TRANSLATIONS` in
+`brawlifics/lib/challenges.py`.
+
 ## Player manual
 
-The player and teacher manual (Catalan, with screenshots) is on GitHub Pages:
-**<https://oriolrius.github.io/brawlifics/>** (source in [`docs/`](docs/index.md)).
-Every page of the game has a **Ajuda** button; `/help` redirects to `HELP_URL`.
+The player and teacher manual, with screenshots, is on GitHub Pages:
+[Català](https://oriolrius.github.io/brawlifics/) · [Castellano](https://oriolrius.github.io/brawlifics/es/) ·
+[English](https://oriolrius.github.io/brawlifics/en/) (source in [`docs/`](docs/index.md)).
+Every page of the game has a **Help** button; `/help?lang=xx` redirects to the manual in that language.
 
 ## Architecture
 

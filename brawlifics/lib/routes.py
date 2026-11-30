@@ -172,9 +172,9 @@ async def get_health(server: Server = Depends(get_server)) -> JSONResponse:
 
 
 @router.get("/api/challenges")
-async def get_challenge_catalog() -> JSONResponse:
-    """Operations, levels and age profiles for the backoffice form."""
-    return JSONResponse(challenges.catalog())
+async def get_challenge_catalog(lang: str = "ca") -> JSONResponse:
+    """Operations, levels and age profiles for the backoffice form (ca, es or en)."""
+    return JSONResponse(challenges.catalog(lang))
 
 
 @router.get("/api/challenges/examples")
@@ -191,16 +191,20 @@ async def challenge_examples(operations: str = "+,-,*,/", level: int = 3, n: int
 
 
 @router.get("/api/challenges/recommend")
-async def recommend_challenges(age: int) -> JSONResponse:
+async def recommend_challenges(age: int, lang: str = "ca") -> JSONResponse:
     """Recommended profile for the age of the youngest player."""
     if not 3 <= age <= 18:
         raise HTTPException(status_code=422, detail="age must be 3-18")
-    return JSONResponse(challenges.recommend_profile(age).model_dump())
+    return JSONResponse(challenges.profile_dict(challenges.recommend_profile(age).id, lang))
 
 
 @router.get("/help")
-async def get_help():
-    return RedirectResponse(app_config.HELP_URL)
+async def get_help(lang: str = "ca"):
+    """Manual on GitHub Pages: Catalan at the root, Spanish at es/, English at en/."""
+    url = app_config.HELP_URL
+    if lang in ("es", "en"):
+        url = url.rstrip("/") + f"/{lang}/"
+    return RedirectResponse(url)
 
 
 # Backoffice static files

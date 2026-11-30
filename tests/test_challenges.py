@@ -188,3 +188,41 @@ def test_player_accepts_unit_answer():
 def test_catalog_has_units():
     units = challenges.catalog()["units"]
     assert units["km"] == {"magnitude": "length", "factor": 1_000_000}
+
+
+@pytest.mark.parametrize("lang", ["ca", "es", "en"])
+def test_catalog_languages(lang):
+    cat = challenges.catalog(lang)
+    assert cat["lang"] == lang
+    ops = {o["op"]: o["name"] for o in cat["operations"]}
+    assert set(ops) == set(challenges.OPERATIONS)
+    for level in cat["levels"]:
+        for key in ["name", *challenges.OPERATIONS]:
+            assert level[key], (lang, level["level"], key)
+    for p in cat["profiles"]:
+        assert p["name"] and p["ages"]
+    if lang == "es":
+        assert ops["+"] == "Sumas" and cat["levels"][0]["name"] == "Muy fácil"
+    if lang == "en":
+        assert ops["u"] == "Units" and cat["profiles"][-1]["name"] == "Secondary school"
+
+
+def test_catalog_unknown_language_is_catalan():
+    assert challenges.catalog("xx")["lang"] == "ca"
+
+
+def test_translations_cover_every_key():
+    for lang, tr in challenges.TRANSLATIONS.items():
+        assert set(tr["operations"]) == set(challenges.OPERATIONS), lang
+        for n, info in challenges.LEVELS.items():
+            assert set(tr["levels"][n]) == set(info), (lang, n)
+        assert set(tr["profiles"]) == set(challenges.PROFILES_BY_ID), lang
+
+
+@pytest.mark.parametrize("lang,suffix", [("ca", ""), ("es", "es/"), ("en", "en/"), ("xx", "")])
+def test_help_redirect_language(lang, suffix):
+    import asyncio
+    from brawlifics.lib.config import config
+    from brawlifics.lib.routes import get_help
+    r = asyncio.run(get_help(lang))
+    assert r.headers["location"] == config.HELP_URL.rstrip("/") + "/" + suffix if suffix else config.HELP_URL

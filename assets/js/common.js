@@ -138,7 +138,15 @@ const Brawlifics = (() => {
 
   /** "12 * 3" -> "12 × 3" (the backend sends ASCII operators). */
   function prettyChallenge(text) {
-    return String(text).replace(/ ([-+*/]) /g, (_, op) => ` ${OP_SIGN[op]} `);
+    let out = String(text).replace(/ ([-+*/]) /g, (_, op) => ` ${OP_SIGN[op]} `);
+    // The backend writes decimals with a comma (2,5 km); English uses a point.
+    if (typeof I18N !== "undefined" && I18N.lang === "en") out = out.replace(/(\d),(\d)/g, "$1.$2");
+    return out;
+  }
+
+  /** Text of a key in the page language (I18N), or the fallback. */
+  function tr(key, vars, fallback) {
+    return typeof I18N !== "undefined" ? I18N.t(key, vars) : fallback;
   }
 
   /** HTML chips for the room settings: coloured operation signs, stars, race length. */
@@ -149,22 +157,29 @@ const Brawlifics = (() => {
     const stars = "★".repeat(s.level) + `<span class="star-off">${"★".repeat(5 - s.level)}</span>`;
     const length = Math.floor(game.track_length);
     return `<span class="room-chip">${ops}</span>` +
-      `<span class="room-chip" title="Nivell ${s.level}">${stars}</span>` +
-      `<span class="room-chip" title="Respostes per guanyar">${length} <i class="fa-solid fa-flag-checkered"></i></span>`;
+      `<span class="room-chip" title="${tr("common.level_n", { n: s.level }, `Nivell ${s.level}`)}">${stars}</span>` +
+      `<span class="room-chip" title="${tr("common.answers_to_win", null, "Respostes per guanyar")}">${length} <i class="fa-solid fa-flag-checkered"></i></span>`;
   }
 
-  // --- Help link ---------------------------------------------------------------
+  // --- Top bar: language switcher + help link ---------------------------------
   function addHelpLink() {
     if (document.getElementById("help-link")) return;
+    const bar = document.createElement("div");
+    bar.className = "top-bar";
+    if (typeof I18N !== "undefined" && !document.body.dataset.noLangSwitch) {
+      bar.appendChild(I18N.switcher());
+    }
+    const lang = typeof I18N !== "undefined" ? I18N.lang : "ca";
     const a = document.createElement("a");
     a.id = "help-link";
     a.className = "help-link";
-    a.href = "/help";
+    a.href = `/help?lang=${lang}`;
     a.target = "_blank";
     a.rel = "noopener";
-    a.title = "Com es juga?";
-    a.innerHTML = "<i class='fa-solid fa-circle-question'></i> Ajuda";
-    document.body.appendChild(a);
+    a.title = tr("common.help_title", null, "Com es juga?");
+    a.innerHTML = `<i class='fa-solid fa-circle-question'></i> ${tr("common.help", null, "Ajuda")}`;
+    bar.appendChild(a);
+    document.body.appendChild(bar);
   }
 
   document.addEventListener("DOMContentLoaded", addHelpLink);

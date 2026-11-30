@@ -280,13 +280,91 @@ def generate(settings: Optional[ChallengeSettings] = None) -> str:
     return f"{a} {op} {b}"
 
 
-def catalog() -> dict:
-    """Everything the backoffice needs to show the settings form."""
+# Spanish and English texts of the catalog. Catalan is the base (OPERATIONS,
+# LEVELS, PROFILES above); a missing key falls back to Catalan.
+LANGS = ("ca", "es", "en")
+TRANSLATIONS: Dict[str, dict] = {
+    "es": {
+        "operations": {"+": "Sumas", "-": "Restas", "*": "Multiplicaciones", "/": "Divisiones", "u": "Unidades"},
+        "levels": {
+            1: {"name": "Muy fácil", "+": "resultado hasta 10", "-": "números hasta 10",
+                "*": "tablas del 2, 5 y 10", "/": "dividir entre 2, 5 o 10",
+                "u": "unidades vecinas: 3 m = ? dm"},
+            2: {"name": "Fácil", "+": "resultado hasta 20", "-": "números hasta 20",
+                "*": "tablas del 1 al 5", "/": "dividir entre 1 y 5",
+                "u": "m, cm, kg, g, l, ml, de grande a pequeña"},
+            3: {"name": "Medio", "+": "números hasta 100", "-": "números hasta 100",
+                "*": "todas las tablas (hasta el 10)", "/": "divisiones de las tablas",
+                "u": "también horas, minutos y segundos"},
+            4: {"name": "Difícil", "+": "números hasta 1.000", "-": "números hasta 1.000",
+                "*": "2 cifras por 1 cifra", "/": "hasta 3 cifras entre 1 cifra",
+                "u": "todas las unidades, en las dos direcciones"},
+            5: {"name": "Muy difícil", "+": "números hasta 10.000", "-": "números hasta 10.000",
+                "*": "2 cifras por 2 cifras", "/": "hasta 4 cifras entre 2 cifras",
+                "u": "con decimales: 2,5 km = ? m"},
+        },
+        "profiles": {
+            "p5-1r": ("Infantil 5 años - 1º", "5-6 años"),
+            "2n-3r": ("2º - 3º de primaria", "7-8 años"),
+            "3r-4t": ("3º - 4º de primaria", "8-9 años"),
+            "5e-6e": ("5º - 6º de primaria", "10-11 años"),
+            "eso": ("ESO", "12 años o más"),
+        },
+    },
+    "en": {
+        "operations": {"+": "Addition", "-": "Subtraction", "*": "Multiplication", "/": "Division", "u": "Units"},
+        "levels": {
+            1: {"name": "Very easy", "+": "result up to 10", "-": "numbers up to 10",
+                "*": "2, 5 and 10 times tables", "/": "divide by 2, 5 or 10",
+                "u": "neighbour units: 3 m = ? dm"},
+            2: {"name": "Easy", "+": "result up to 20", "-": "numbers up to 20",
+                "*": "1 to 5 times tables", "/": "divide by 1 to 5",
+                "u": "m, cm, kg, g, l, ml, from large to small"},
+            3: {"name": "Medium", "+": "numbers up to 100", "-": "numbers up to 100",
+                "*": "all the times tables (up to 10)", "/": "divisions of the times tables",
+                "u": "also hours, minutes and seconds"},
+            4: {"name": "Hard", "+": "numbers up to 1,000", "-": "numbers up to 1,000",
+                "*": "2 digits by 1 digit", "/": "up to 3 digits by 1 digit",
+                "u": "all the units, in the two directions"},
+            5: {"name": "Very hard", "+": "numbers up to 10,000", "-": "numbers up to 10,000",
+                "*": "2 digits by 2 digits", "/": "up to 4 digits by 2 digits",
+                "u": "with decimals: 2.5 km = ? m"},
+        },
+        "profiles": {
+            "p5-1r": ("Age 5 - 1st grade", "5-6 years"),
+            "2n-3r": ("2nd - 3rd grade", "7-8 years"),
+            "3r-4t": ("3rd - 4th grade", "8-9 years"),
+            "5e-6e": ("5th - 6th grade", "10-11 years"),
+            "eso": ("Secondary school", "12 years or more"),
+        },
+    },
+}
+
+
+def _profile_dict(p: AgeProfile, lang: str) -> dict:
+    data = p.model_dump()
+    name_ages = TRANSLATIONS.get(lang, {}).get("profiles", {}).get(p.id)
+    if name_ages:
+        data["name"], data["ages"] = name_ages
+    return data
+
+
+def profile_dict(profile_id: str, lang: str = "ca") -> dict:
+    return _profile_dict(PROFILES_BY_ID[profile_id], lang)
+
+
+def catalog(lang: str = "ca") -> dict:
+    """Everything the backoffice needs to show the settings form, in one language."""
+    lang = lang if lang in LANGS else "ca"
+    tr = TRANSLATIONS.get(lang, {})
+    op_names = {**OPERATIONS, **tr.get("operations", {})}
+    levels = {n: {**info, **tr.get("levels", {}).get(n, {})} for n, info in LEVELS.items()}
     return {
-        "operations": [{"op": op, "sign": SIGNS[op], "name": name}
-                       for op, name in OPERATIONS.items()],
-        "levels": [{"level": n, **info} for n, info in LEVELS.items()],
-        "profiles": [p.model_dump() for p in PROFILES],
+        "lang": lang,
+        "operations": [{"op": op, "sign": SIGNS[op], "name": op_names[op]}
+                       for op in OPERATIONS],
+        "levels": [{"level": n, **info} for n, info in levels.items()],
+        "profiles": [_profile_dict(p, lang) for p in PROFILES],
         "default_profile": DEFAULT_PROFILE,
         "track_lengths": list(TRACK_LENGTHS),
         "units": {u: {"magnitude": m, "factor": f} for u, (m, f) in UNITS.items()},

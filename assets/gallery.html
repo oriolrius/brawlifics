@@ -1,9 +1,10 @@
 <!DOCTYPE html>
-<html lang="ca">
+<html lang="ca" data-i18n-doc-title="gallery.page_title">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Brawlifics - Gallery</title>
+    <script src="js/i18n.js"></script>
     <script src="js/version.js"></script>
     <link rel="stylesheet" href="css/styles.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/all.min.css">
@@ -12,12 +13,12 @@
 </head>
 <body>
     <h1 class="brawl-stars-text">BrawL<i class="brawl-stars-invtext">ific$</i></h1>
-    <h2 class="brawl-stars-subtext">Galeria de personatges</h2>
+    <h2 class="brawl-stars-subtext" data-i18n="gallery.title">Galeria de personatges</h2>
 
     <div class="upload-container">
-        <h2>Pujar nou personatge</h2>
+        <h2 data-i18n="gallery.upload_title">Pujar nou personatge</h2>
         <label for="file-upload" class="upload-label">
-            <i class="fa-solid fa-upload"></i> Seleccionar fitxer
+            <i class="fa-solid fa-upload"></i> <span data-i18n="gallery.choose_file">Seleccionar fitxer</span>
         </label>
         <input type="file" id="file-upload" accept="image/gif" />
     </div>
@@ -27,7 +28,7 @@
     </div>
 
     <div class="button-container">
-        <button onclick="window.location.href = new URLSearchParams(window.location.search).get('back') || '/'" class="submit-button">
+        <button onclick="window.location.href = new URLSearchParams(window.location.search).get('back') || '/'" class="submit-button" data-i18n="gallery.select">
             Seleccionar
         </button>
     </div>

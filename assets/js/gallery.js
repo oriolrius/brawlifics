@@ -55,17 +55,12 @@ document.addEventListener('DOMContentLoaded', () => {
                   const result = await response.json();
                   gallery.appendChild(createGalleryItem(result.name, result.path));
               } else {
-                  const messages = {
-                      400: 'Només es poden pujar fitxers GIF.',
-                      403: 'No hem pogut comprovar que ets una persona. Torna-ho a provar.',
-                      409: 'Ja hi ha un personatge amb aquest nom. Canvia el nom del fitxer.',
-                      413: 'El fitxer és massa gran (màxim 5 MB).'
-                  };
-                  alert(messages[response.status] || `Error en pujar el fitxer (${response.status}).`);
+                  const known = [400, 403, 409, 413].includes(response.status);
+                  alert(known ? I18N.t(`gallery.err${response.status}`) : I18N.t('gallery.err', { code: response.status }));
               }
           } catch (error) {
               console.error('Error uploading image:', error);
-              alert('Error en pujar el fitxer.');
+              alert(I18N.t('gallery.err', { code: '-' }));
           }
       }
   });

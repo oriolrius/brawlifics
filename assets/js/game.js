@@ -88,7 +88,10 @@ async function challenged(challenge) {
   //   }
   // });
   const parsed_challenge = Brawlifics.prettyChallenge(challenge);
-  document.querySelector("#challenge").innerHTML = parsed_challenge;
+  const challengeEl = document.querySelector("#challenge");
+  challengeEl.textContent = parsed_challenge;
+  // Long challenges (units: "2500 ml = ? l") get a smaller font to stay on one line.
+  challengeEl.classList.toggle("long", parsed_challenge.length > 10);
   document.querySelector("#challenge_submit_button").onclick = () => {
     const answer = document.getElementById("answer");
     submit_answer(challenge, game_id, player_name, answer.value);
@@ -111,16 +114,16 @@ function submit_answer(challenge, game_id, player_name, answer) {
     console.debug(`submitting answer: ${answer}`);
     const topic = `brawlifics/game/${game_id}/player/${player_name}/result`;
     document.client.publish(topic, answer);
-    document.querySelector(".challenge-form h2").innerHTML = "<span class='verd'><i class='fa-solid fa-check'></i> Correcte!</span><br>Nou repte:";
+    document.querySelector(".challenge-form h2").innerHTML = `<span class='verd'><i class='fa-solid fa-check'></i> ${I18N.t("game.correct")}</span><br>${I18N.t("game.new_challenge")}`;
   } else {
-    document.querySelector(".challenge-form h2").innerHTML = "<span class='vermell'><i class='fa-solid fa-xmark'></i> Incorrecte!</span><br>Torna-ho a provar:";
+    document.querySelector(".challenge-form h2").innerHTML = `<span class='vermell'><i class='fa-solid fa-xmark'></i> ${I18N.t("game.incorrect")}</span><br>${I18N.t("game.try_again")}`;
     console.debug(`answer: ${answer} is incorrect`);
   }
 }
 
 async function register_player() {
   console.debug("register_player");
-  updateStatus("Registrant jugador... <i class='fa-solid fa-hourglass-half'></i>");
+  updateStatus(`${I18N.t("game.registering")} <i class='fa-solid fa-hourglass-half'></i>`);
   // await new Promise(resolve => setTimeout(resolve, 2000));
   await fetch("/api/players", {
     method: "POST",
@@ -139,31 +142,31 @@ async function register_player() {
       if (response.status == 200) {
         return response.json();
       } else if (response.status == 400) {
-        updateStatus("<i class='fa-solid fa-ban'></i><br>Partida iniciada!<br>Ja no es poden afegir jugadors.");
+        updateStatus(`<i class='fa-solid fa-ban'></i><br>${I18N.t("game.started")}`);
         document.getElementById("player-panel").style.display = "none";
         throw new Error("Game already started");
       } else if (response.status == 405) {
-        updateStatus("<i class='fa-solid fa-ban'></i><br>Sala plena!");
+        updateStatus(`<i class='fa-solid fa-ban'></i><br>${I18N.t("game.full")}`);
         document.getElementById("player-panel").style.display = "none";
         throw new Error("Game is full");
       } else if (response.status == 403) {
-        updateStatus("<i class='fa-solid fa-robot'></i><br>No hem pogut comprovar que ets una persona.<br>Torna a carregar la pàgina.");
+        updateStatus(`<i class='fa-solid fa-robot'></i><br>${I18N.t("game.human")}`);
         throw new Error("Human check failed");
       } else if (response.status == 422) {
         localStorage.removeItem("player_name");
-        updateStatus("<i class='fa-solid fa-ban'></i><br>Nom no vàlid.<br>Fes servir lletres, números i espais (màxim 20).");
+        updateStatus(`<i class='fa-solid fa-ban'></i><br>${I18N.t("game.bad_name")}`);
         throw new Error("Invalid player name");
       } else if (response.status == 404) {
-        updateStatus("<i class='fa-solid fa-ban'></i><br>Aquesta sala no existeix!");
+        updateStatus(`<i class='fa-solid fa-ban'></i><br>${I18N.t("game.no_room")}`);
         document.getElementById("player-panel").style.display = "none";
-        throw new Error("Aquesta sala no existeix!");
+        throw new Error("Game not found");
       } else {
         throw new Error("Error registering player");
       }
     })
     .then(data => {
       console.debug("Player registered:", data);
-      updateStatus("Jugador registrat! <i class='fa-solid fa-check'></i>");
+      updateStatus(`${I18N.t("game.registered")} <i class='fa-solid fa-check'></i>`);
       localStorage.setItem("game", JSON.stringify(data));
       update_players();
     });
@@ -176,7 +179,7 @@ function updateStatus(message) {
   // document.game_status.querySelector(".game-waiting").style.display = "block";
   const msg = document.game_status.querySelector(".game-waiting h2")
   msg.innerHTML = message;
-  msg.innerHTML += `<br><button onclick="window.location.href='/'" class="submit-button" style="font-size: 1em;">Tornar a l'inici</button>`;
+  msg.innerHTML += `<br><button onclick="window.location.href='/'" class="submit-button" style="font-size: 1em;">${I18N.t("common.home")}</button>`;
 }
 
 function update_players() {
@@ -497,7 +500,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   localStorage.setItem("mqtt_connected", "false");
   document.config = await get_config();
   // Unit factors for the unit challenges ("3 m = ? cm").
-  fetch("/api/challenges")
+  fetch(`/api/challenges?lang=${I18N.lang}`)
     .then(response => response.json())
     .then(catalog => { document.challengeUnits = catalog.units; })
     .catch(error => console.error("Error loading the units:", error));
@@ -539,23 +542,24 @@ document.addEventListener('DOMContentLoaded', async () => {
   document.client.on('error', (err) => console.error("MQTT error:", err));
   document.client.on('message', (topic, message) => onMessageArrived(topic, message));
 
-  updateStatus("Connectant al servidor... <i class='fa-solid fa-spinner fa-spin'></i>");
+  updateStatus(`${I18N.t("game.connecting")} <i class='fa-solid fa-spinner fa-spin'></i>`);
   const started = Date.now();
   let warned = false;
   while (localStorage.getItem("mqtt_connected") !== "true") {
     if (!warned && Date.now() - started > 15000) {
       warned = true;
-      updateStatus("<i class='fa-solid fa-plug-circle-xmark'></i><br>No puc connectar amb el servidor del joc.<br>" +
-        "Segueixo provant... <i class='fa-solid fa-spinner fa-spin'></i><br>" +
-        "<small>Mira la <a href='/help' target='_blank' rel='noopener'>pàgina d'ajuda</a>.</small>");
+      const helpLink = `<a href='/help?lang=${I18N.lang}' target='_blank' rel='noopener'>${I18N.t("game.help_page")}</a>`;
+      updateStatus(`<i class='fa-solid fa-plug-circle-xmark'></i><br>${I18N.t("game.cant_connect")} ` +
+        "<i class='fa-solid fa-spinner fa-spin'></i><br>" +
+        `<small>${I18N.t("game.see_help", { help: helpLink })}</small>`);
     }
     await new Promise(resolve => setTimeout(resolve, 250));
   }
-  updateStatus("Connectat! <i class='fa-solid fa-check'></i>");
+  updateStatus(`${I18N.t("game.connected")} <i class='fa-solid fa-check'></i>`);
 
   try {
     await get_name();
-    updateStatus("Esperant jugadors... <i class='fa-solid fa-hourglass-half'></i>");
+    updateStatus(`${I18N.t("game.waiting")} <i class='fa-solid fa-hourglass-half'></i>`);
   } catch (error) {
     console.error(error);
     return;

@@ -1,6 +1,9 @@
 ---
 title: Manual de Brawlifics
+lang: ca
 ---
+
+**Català** · [Castellano](es/) · [English](en/)
 
 # Com es juga a Brawlifics
 
@@ -14,7 +17,11 @@ divisions i **canvis d'unitats**), el **nivell de dificultat** i la **llargada d
 - **Joc:** <https://brawlifics.riusbarbera.family>
 - **Gestió de sales (professor):** <https://brawlifics.riusbarbera.family/backoffice/>
 
-A cada pàgina del joc hi ha el botó **Ajuda** (a dalt a la dreta). Obre aquest manual.
+A cada pàgina del joc hi ha el botó **Ajuda** (a dalt a la dreta). Obre aquest manual en l'idioma del joc.
+
+**Idiomes:** el joc i el backoffice funcionen en **català**, **castellà** i **anglès**. Tria l'idioma
+amb els botons **CA · ES · EN** (a dalt a la dreta). El joc recorda la tria. La primera vegada fa servir
+l'idioma del navegador. Un enllaç també pot triar l'idioma: `/?lang=es`, `/backoffice/?lang=en`.
 
 ---
 
@@ -173,11 +180,13 @@ i per pujar un personatge.
   uv run python scripts/smoke.py https://brawlifics.riusbarbera.family
   ```
 
-- **API dels reptes:** `GET /api/challenges` (operacions, nivells, perfils),
+- **API dels reptes:** `GET /api/challenges?lang=ca|es|en` (operacions, nivells, perfils),
   `GET /api/challenges/recommend?age=8` (perfil per edat),
   `GET /api/challenges/examples?operations=*,/&level=2` (exemples de reptes) i `POST /api/game` amb
   `{"game_id", "profile", "operations", "level", "track_length"}`. Tots els camps són opcionals;
   els valors que envies substitueixen els del perfil.
+- **Captures del manual:** `scripts/screenshots.sh <url> <ca|es|en> <carpeta>` fa totes les captures
+  d'un idioma (crea dues sales, juga una cursa i les esborra).
 - **Desplegament:** mira `deploy/compose.yml`. El proxy invers envia `/` al backend
   (port 8000) i `/mqtt` al servidor MQTT (port 9001, amb *WebSockets*).
 - Codi font: <https://github.com/oriolrius/brawlifics>

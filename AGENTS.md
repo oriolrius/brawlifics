@@ -22,3 +22,8 @@ Mosquitto broker (MQTT over WebSockets for browsers). UI language: Catalan.
   with tags, Gitea release with the cz notes). The CI job `release` makes the GitHub release
   with the same notes. Never publish a release with empty notes.
 - When the UI changes, update the screenshots in `docs/img/` and `docs/index.md`.
+- Languages: Catalan, Spanish, English. Every user-facing text has the three:
+  page texts in `assets/js/i18n.js` (`data-i18n*` attributes in HTML, `I18N.t()` in JS),
+  the challenge catalog in `brawlifics/lib/challenges.py` (`TRANSLATIONS`, `catalog(lang)`),
+  the manual in `docs/index.md` (ca), `docs/es/index.md` and `docs/en/index.md`.
+- Manual screenshots: `scripts/screenshots.sh <url> <ca|es|en> <docs/img|docs/es/img|docs/en/img>`.
