@@ -1,6 +1,7 @@
 from typing import Dict, Optional
 from pydantic import BaseModel, Field, field_validator, ConfigDict
 from brawlifics.lib.player import Player
+from brawlifics.lib.challenges import ChallengeSettings
 from brawlifics.lib.logger import logger
 from brawlifics.lib.utils import generate_game_id
 from brawlifics.lib.config import config
@@ -19,6 +20,7 @@ class Game(BaseModel):
     status: str = "waiting"
     players: Dict[str, Player] = Field(default_factory=dict)
     track_length: float = config.TRACK_LENGTH
+    settings: ChallengeSettings = Field(default_factory=ChallengeSettings)
     _mqtt_client: Optional[object] = None
     _task: Optional[object] = None
 
@@ -32,7 +34,7 @@ class Game(BaseModel):
         for player in self.players.values():
             if self._mqtt_client:
                 player._mqtt_client = self._mqtt_client
-            player.new_challenge()
+            player.new_challenge(self.settings)
 
     def handle_answer(self, player_id: str, answer: str) -> bool:
         """Handle a player's answer to their challenge."""
@@ -52,7 +54,7 @@ class Game(BaseModel):
                 logger.info(f"[game] Game {self.game_id} - status: {self.status}")
             else:
                 self._mqtt_client.publish_game()
-                player.new_challenge()
+                player.new_challenge(self.settings)
             return True
         return False
 

@@ -42,6 +42,9 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 
 
+  // Challenge settings: operations, level, race length and age profiles.
+  setupChallengeSettings();
+
   // Add new room
   form.addEventListener('submit', handleFormSubmit);
   cleanupButton.addEventListener('click', handleCleanup);
@@ -92,7 +95,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const parsed_message = JSON.parse(message.toString());
       if (row) {
         const players = Object.values(parsed_message.players);
-        row.cells[2].innerHTML = players.map(player => `${player.name} (${player.position})<br />`).join('');
+        row.querySelector('.players-cell').innerHTML = players.map(player => `${player.name} (${player.position})<br />`).join('');
       } else {
         console.debug('adding new game to table');
         addRoomToTable(parsed_message);
@@ -188,11 +191,17 @@ function fetchRooms() {
  */
 function handleFormSubmit(event) {
   event.preventDefault();
+  const errorBox = document.getElementById('settings-error');
+  errorBox.textContent = '';
 
-  const roomName = event.target.querySelector('.name').value;
   const message = {
-    game_id: roomName
+    game_id: event.target.querySelector('.name').value,
+    ...readChallengeSettings()
   };
+  if (message.operations.length === 0) {
+    errorBox.textContent = 'Tria com a mínim una operació.';
+    return;
+  }
 
   fetch('/api/game', {
     method: 'POST',
@@ -201,13 +210,122 @@ function handleFormSubmit(event) {
     },
     body: JSON.stringify(message)
   })
-    .then(response => response.json())
+    .then(async response => {
+      const data = await response.json();
+      if (response.status === 409) throw new Error('Ja hi ha una sala amb aquest nom.');
+      if (response.status === 422) throw new Error(`Valors no vàlids: ${JSON.stringify(data.detail)}`);
+      if (!response.ok) throw new Error(`Error ${response.status}`);
+      return data;
+    })
     .then(data => {
-      addRoomToTable(data);
+      if (!document.getElementById(`data-game-id-${data.game_id}`)) addRoomToTable(data);
+      event.target.querySelector('.name').value = '';
     })
     .catch(error => {
       console.error('Error creating room:', error);
+      errorBox.textContent = error.message;
     });
+}
+
+/**
+ * Load the catalog (operations, levels, age profiles) and build the form.
+ */
+function setupChallengeSettings() {
+  fetch('/api/challenges')
+    .then(response => response.json())
+    .then(catalog => {
+      document.challengeCatalog = catalog;
+      const profile = document.getElementById('profile');
+      catalog.profiles.forEach(p => {
+        profile.add(new Option(`${p.name} (${p.ages})`, p.id));
+      });
+      profile.add(new Option('Personalitzat', ''));
+
+      const operations = document.getElementById('operations');
+      catalog.operations.forEach(o => {
+        const label = document.createElement('label');
+        label.className = 'op-choice';
+        label.innerHTML = `<input type="checkbox" value="${o.op}"> <b>${o.sign}</b> ${o.name}`;
+        operations.appendChild(label);
+      });
+
+      const level = document.getElementById('level');
+      catalog.levels.forEach(l => level.add(new Option(`${l.level} - ${l.name}`, l.level)));
+
+      const length = document.getElementById('track-length');
+      catalog.track_lengths.forEach(n => length.add(new Option(`${n} respostes correctes`, n)));
+
+      profile.addEventListener('change', () => applyProfile(profile.value));
+      operations.addEventListener('change', onSettingsEdited);
+      level.addEventListener('change', onSettingsEdited);
+      length.addEventListener('change', onSettingsEdited);
+      document.getElementById('age').addEventListener('input', onAgeChanged);
+
+      profile.value = catalog.default_profile;
+      applyProfile(catalog.default_profile);
+    })
+    .catch(error => console.error('Error loading challenge catalog:', error));
+}
+
+/** Put the values of a profile in the form. */
+function applyProfile(id) {
+  const p = document.challengeCatalog.profiles.find(x => x.id === id);
+  if (!p) { updateLevelDetails(); return; }
+  document.querySelectorAll('#operations input').forEach(box => {
+    box.checked = p.operations.includes(box.value);
+  });
+  document.getElementById('level').value = p.level;
+  document.getElementById('track-length').value = p.track_length;
+  updateLevelDetails();
+}
+
+/** The teacher changed a value: the room is now "Personalitzat". */
+function onSettingsEdited() {
+  const s = readChallengeSettings();
+  const match = document.challengeCatalog.profiles.find(p =>
+    p.level === s.level && p.track_length === s.track_length &&
+    p.operations.join() === s.operations.join());
+  document.getElementById('profile').value = match ? match.id : '';
+  updateLevelDetails();
+}
+
+/** Recommend a profile for the age of the youngest player. */
+function onAgeChanged(event) {
+  const hint = document.getElementById('age-hint');
+  const age = parseInt(event.target.value);
+  if (!(age >= 3 && age <= 18)) { hint.textContent = ''; return; }
+  fetch(`/api/challenges/recommend?age=${age}`)
+    .then(response => response.json())
+    .then(p => {
+      hint.textContent = `Recomanat: ${p.name}`;
+      document.getElementById('profile').value = p.id;
+      applyProfile(p.id);
+    });
+}
+
+/** Show what the chosen level means for each chosen operation. */
+function updateLevelDetails() {
+  const catalog = document.challengeCatalog;
+  const s = readChallengeSettings();
+  const info = catalog.levels.find(l => l.level === s.level);
+  const list = document.getElementById('level-details');
+  list.innerHTML = '';
+  catalog.operations.filter(o => s.operations.includes(o.op)).forEach(o => {
+    const item = document.createElement('li');
+    item.textContent = `${o.sign} ${o.name}: ${info[o.op]}`;
+    list.appendChild(item);
+  });
+}
+
+/** Read the settings from the form, in the API format. */
+function readChallengeSettings() {
+  const profile = document.getElementById('profile').value;
+  return {
+    profile: profile || null,
+    operations: [...document.querySelectorAll('#operations input:checked')].map(b => b.value),
+    level: parseInt(document.getElementById('level').value),
+    track_length: parseInt(document.getElementById('track-length').value)
+  };
 }
 
 /**
@@ -222,9 +340,14 @@ function addRoomToTable(game) {
 
   const nameCell = newRow.insertCell(0);
   const statusCell = newRow.insertCell(1);
-  const playersCell = newRow.insertCell(2);
-  const linkCell = newRow.insertCell(3);
-  const actionsCell = newRow.insertCell(4);
+  const settingsCell = newRow.insertCell(2);
+  const playersCell = newRow.insertCell(3);
+  const linkCell = newRow.insertCell(4);
+  const actionsCell = newRow.insertCell(5);
+  playersCell.className = 'players-cell';
+  if (game.settings) {
+    settingsCell.textContent = `${game.settings.label} · ${Math.floor(game.track_length)} respostes`;
+  }
 
   nameCell.innerHTML = game.game_id;
   statusCell.innerHTML = game.status;

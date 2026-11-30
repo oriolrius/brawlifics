@@ -27,7 +27,7 @@ jobs:
         run: uv run ruff check brawlifics scripts tests
 
       - name: Unit tests
-        run: uv run pytest tests/test_human.py tests/test_player.py tests/test_game.py -q
+        run: uv run pytest tests/test_challenges.py tests/test_human.py tests/test_player.py tests/test_game.py -q
 
       - name: Start broker
         run: |

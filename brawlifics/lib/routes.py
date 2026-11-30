@@ -6,18 +6,22 @@ from typing import Optional, Dict, List
 from fastapi import APIRouter, UploadFile, File, Form, HTTPException
 from fastapi.responses import FileResponse, Response, JSONResponse, RedirectResponse
 from fastapi import Depends, Request
-from pydantic import BaseModel
+from pydantic import BaseModel, ValidationError
 import tomli
 from brawlifics.lib.logger import logger
 from brawlifics.lib.server import Server
 from brawlifics.lib.mqtt_client import AsyncMqttClient, broker_ping
 from brawlifics.lib.utils import get_first_frame
 from brawlifics.lib.human import human_check
+from brawlifics.lib import challenges
+from brawlifics.lib.challenges import ChallengeSettings
 from brawlifics.lib.config import config as app_config
 
 # Player names go into MQTT topics: no "/", "+", "#" or control characters.
 PLAYER_NAME_RE = re.compile(r"^[\w][\w .'-]{0,19}$", re.UNICODE)
 IMAGE_NAME_RE = re.compile(r"[^A-Za-z0-9_.-]")
+# Room names also go into MQTT topics and URLs.
+GAME_ID_RE = re.compile(r"^[A-Za-z0-9]{1,20}$")
 MAX_UPLOAD_BYTES = 5 * 1024 * 1024
 
 
@@ -76,6 +80,12 @@ class PlayerResponse(BaseModel):
 
 class GameCreateRequest(BaseModel):
     game_id: Optional[str] = None
+    # Challenge settings. A profile gives the default values; operations,
+    # level and track_length, when sent, replace the values of the profile.
+    profile: Optional[str] = None
+    operations: Optional[List[str]] = None
+    level: Optional[int] = None
+    track_length: Optional[int] = None
 
 
 class GameResponse(BaseModel):
@@ -83,6 +93,44 @@ class GameResponse(BaseModel):
     status: str
     track_length: float
     players: Dict[str, PlayerResponse]
+    settings: ChallengeSettings = ChallengeSettings()
+
+
+def settings_from_request(request: GameCreateRequest) -> tuple[ChallengeSettings, float]:
+    """Build the room settings, or raise 422 with a clear message."""
+    profile = None
+    if request.profile:
+        profile = challenges.PROFILES_BY_ID.get(request.profile)
+        if not profile:
+            raise HTTPException(status_code=422, detail=f"Unknown profile: {request.profile}")
+    base = profile or challenges.PROFILES_BY_ID[challenges.DEFAULT_PROFILE]
+    try:
+        settings = ChallengeSettings(
+            operations=request.operations if request.operations is not None else base.operations,
+            level=request.level if request.level is not None else base.level,
+        )
+    except ValidationError as e:
+        detail = "; ".join(err["msg"].removeprefix("Value error, ") for err in e.errors())
+        raise HTTPException(status_code=422, detail=detail)
+    if request.track_length is not None:
+        if request.track_length not in challenges.TRACK_LENGTHS:
+            raise HTTPException(
+                status_code=422,
+                detail=f"track_length must be one of {list(challenges.TRACK_LENGTHS)}",
+            )
+        track_length = float(request.track_length)
+    elif profile:
+        track_length = float(profile.track_length)
+    else:
+        track_length = app_config.TRACK_LENGTH
+    # Keep the profile name only when the teacher did not change its values.
+    if profile and (
+        settings.operations == profile.operations
+        and settings.level == profile.level
+        and track_length == profile.track_length
+    ):
+        settings.profile = profile.id
+    return settings, track_length
 
 
 @router.get("/api/version")
@@ -121,6 +169,20 @@ async def get_health(server: Server = Depends(get_server)) -> JSONResponse:
         "human_check": app_config.HUMAN_CHECK,
     }
     return JSONResponse(content=body, status_code=200 if mqtt_ok else 503)
+
+
+@router.get("/api/challenges")
+async def get_challenge_catalog() -> JSONResponse:
+    """Operations, levels and age profiles for the backoffice form."""
+    return JSONResponse(challenges.catalog())
+
+
+@router.get("/api/challenges/recommend")
+async def recommend_challenges(age: int) -> JSONResponse:
+    """Recommended profile for the age of the youngest player."""
+    if not 3 <= age <= 18:
+        raise HTTPException(status_code=422, detail="age must be 3-18")
+    return JSONResponse(challenges.recommend_profile(age).model_dump())
 
 
 @router.get("/help")
@@ -219,7 +281,14 @@ async def create_game(
     config: str = Depends(get_config),
 ) -> GameResponse:
     logger.debug(f"Creating game with request: {request}")
-    game = server.create_game(game_id=request.game_id)
+    game_id = (request.game_id or "").strip() or None
+    if game_id is not None:
+        if not GAME_ID_RE.match(game_id):
+            raise HTTPException(status_code=422, detail="Invalid room name")
+        if server.get_game(game_id):
+            raise HTTPException(status_code=409, detail="A room with this name exists")
+    settings, track_length = settings_from_request(request)
+    game = server.create_game(game_id=game_id, track_length=track_length, settings=settings)
     logger.debug(f"Game created: {game}")
     logger.debug(f"Config: {config.MQTT_BROKER}")
     mqtt_client = AsyncMqttClient(

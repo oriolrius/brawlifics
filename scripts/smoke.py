@@ -11,7 +11,7 @@ It checks, in order:
   4. the browser MQTT WebSocket accepts an anonymous client (like a player)
   5. the human check refuses a request without a solution, and a replay
   6. a room with 2 players, the game starts, one player answers every
-     challenge over MQTT and wins
+     challenge over MQTT and wins (room with its own operations, level and length)
   7. the room is deleted at the end (also on failure)
 
 Exit code 0 = the game works; 1 = a step failed.
@@ -143,11 +143,27 @@ def run(base: str, mqtt_url: str | None, timeout: float) -> None:
         topic_base = cfg.get("MQTT_TOPIC_BASE", "brawlifics")
         url = mqtt_url or cfg.get("MQTT_URL") or ws_url_from(base, cfg.get("MQTT_WS_PATH", "/mqtt"))
 
-        step("create room")
-        r = http.post("/api/game", json={"game_id": game_id})
+        step("challenge catalog")
+        r = http.get("/api/challenges")
+        check(r.status_code == 200, f"/api/challenges HTTP {r.status_code}")
+        check(len(r.json().get("profiles", [])) >= 1, "no age profiles")
+        ok(f"{len(r.json()['profiles'])} age profiles")
+
+        step("create room (only × and ÷, level 1, 5 answers)")
+        room = {"game_id": game_id, "operations": ["*", "/"], "level": 1, "track_length": 5}
+        r = http.post("/api/game", json=room)
         check(r.status_code == 200, f"create game HTTP {r.status_code}: {r.text[:200]}")
         created = True
+        settings = r.json().get("settings", {})
+        check(settings.get("operations") == ["*", "/"] and settings.get("level") == 1,
+              f"room settings {settings}")
+        check(r.json().get("track_length") == 5, f"track_length {r.json().get('track_length')}")
         ok(game_id)
+
+        step("refuse a second room with the same name")
+        r = http.post("/api/game", json={"game_id": game_id})
+        check(r.status_code == 409, f"expected 409, got {r.status_code}")
+        ok()
 
         step(f"MQTT WebSocket {url}")
         player = Player(url, game_id, "smoke_a", topic_base)
@@ -187,18 +203,22 @@ def run(base: str, mqtt_url: str | None, timeout: float) -> None:
         check(r.status_code == 200, f"start game HTTP {r.status_code}: {r.text[:200]}")
         deadline = time.time() + timeout
         answered = 0
+        ops: set[str] = set()
         with player.cond:
             while player.winner is None:
                 remaining = deadline - time.time()
                 check(remaining > 0, f"no winner after {timeout:.0f} s ({answered} answers sent)")
                 if player.challenges:
                     challenge = player.challenges.pop(0)
+                    ops.add(challenge.split()[1])
                     player.answer(int(safe_eval(challenge)))
                     answered += 1
                 else:
                     player.cond.wait(min(remaining, 1.0))
         check(player.winner == "smoke_a", f"winner is {player.winner!r}, expected 'smoke_a'")
-        ok(f"(winner smoke_a after {answered} answers)")
+        check(ops <= {"*", "/"}, f"challenges used operations {ops}, room allows * and /")
+        check(answered == 5, f"{answered} answers to win, room has track_length 5")
+        ok(f"(winner smoke_a after {answered} answers, operations {' '.join(sorted(ops))})")
 
         step("game finished")
         r = http.get(f"/api/game/{game_id}")

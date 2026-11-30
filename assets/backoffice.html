@@ -34,6 +34,32 @@
     <form id="add-room-form">
       <label for="name">Nom de la sala:</label>
       <input type="text" class="name" name="name" placeholder="(opcional)">
+      <fieldset id="challenge-settings">
+        <legend>Reptes de la cursa</legend>
+        <div class="setting-row">
+          <span class="setting-label">Edat del jugador més petit:</span>
+          <input type="number" id="age" min="3" max="18" placeholder="anys">
+          <span id="age-hint" class="hint"></span>
+        </div>
+        <div class="setting-row">
+          <label for="profile" class="setting-label">Perfil recomanat:</label>
+          <select id="profile"></select>
+        </div>
+        <div class="setting-row">
+          <span class="setting-label">Operacions:</span>
+          <span id="operations"></span>
+        </div>
+        <div class="setting-row">
+          <label for="level" class="setting-label">Nivell:</label>
+          <select id="level"></select>
+        </div>
+        <ul id="level-details" class="hint"></ul>
+        <div class="setting-row">
+          <label for="track-length" class="setting-label">Llargada de la cursa:</label>
+          <select id="track-length"></select>
+        </div>
+        <p id="settings-error" class="error"></p>
+      </fieldset>
       <button class="button"><i class="fa-solid fa-plus"></i> Afegir Sala</button>
     </form>
     <button class="button" id="cleanup-button"><i class="fa-solid fa-broom"></i> Neteja Sales</button>
@@ -43,6 +69,7 @@
         <tr>
           <th>Nom</th>
           <th>Status</th>
+          <th>Reptes</th>
           <th>Players</th>
           <th>Link sala</th>
           <th>Accions</th>

@@ -2,6 +2,7 @@ from typing import Dict, List, Optional
 from pydantic import BaseModel
 from brawlifics.lib.game import Game
 from brawlifics.lib.player import Player
+from brawlifics.lib.challenges import ChallengeSettings
 from brawlifics.lib.logger import logger
 from brawlifics.lib.config import config
 
@@ -10,10 +11,16 @@ class Server(BaseModel):
     games: Dict[str, Game] = {}
 
     def create_game(
-        self, game_id: Optional[str] = None, track_length: float = config.TRACK_LENGTH
+        self,
+        game_id: Optional[str] = None,
+        track_length: float = config.TRACK_LENGTH,
+        settings: Optional[ChallengeSettings] = None,
     ) -> Game:
-        game = Game(game_id=game_id, track_length=track_length)
-        print(game)
+        game = Game(
+            game_id=game_id,
+            track_length=track_length,
+            settings=settings or ChallengeSettings(),
+        )
         self.games[game.game_id] = game
         logger.info(f"Game created with ID: {game.game_id}")
         return game

@@ -1,0 +1,122 @@
+import pytest
+from fastapi import HTTPException
+
+from brawlifics.lib import challenges
+from brawlifics.lib.challenges import ChallengeSettings, generate, recommend_profile
+from brawlifics.lib.game import Game
+from brawlifics.lib.routes import GameCreateRequest, settings_from_request
+from brawlifics.lib.utils import safe_eval
+
+N = 300  # samples per case
+
+# Highest result (and highest operand) we accept for each operation and level.
+LIMITS = {
+    ("+", 1): 10, ("+", 2): 20, ("+", 3): 198, ("+", 4): 1998, ("+", 5): 19998,
+    ("-", 1): 10, ("-", 2): 20, ("-", 3): 100, ("-", 4): 1000, ("-", 5): 10000,
+    ("*", 1): 100, ("*", 2): 50, ("*", 3): 100, ("*", 4): 891, ("*", 5): 9801,
+    ("/", 1): 10, ("/", 2): 10, ("/", 3): 10, ("/", 4): 111, ("/", 5): 101,
+}
+
+
+@pytest.mark.parametrize("op", list(challenges.OPERATIONS))
+@pytest.mark.parametrize("level", range(1, 6))
+def test_results_are_natural_numbers_in_range(op, level):
+    settings = ChallengeSettings(operations=[op], level=level)
+    for _ in range(N):
+        text = generate(settings)
+        a, sign, b = text.split()
+        assert sign == op
+        result = safe_eval(text)
+        assert result == int(result), text  # exact division
+        assert 0 <= result <= LIMITS[(op, level)], text
+        if op == "/":
+            assert int(a) <= 9999 and int(b) >= 1, text
+
+
+def test_only_selected_operations():
+    settings = ChallengeSettings(operations=["*", "/"], level=3)
+    ops = {generate(settings).split()[1] for _ in range(N)}
+    assert ops == {"*", "/"}
+
+
+def test_level_1_tables():
+    settings = ChallengeSettings(operations=["*"], level=1)
+    for _ in range(N):
+        a, _, b = generate(settings).split()
+        assert int(a) in (2, 5, 10) and 1 <= int(b) <= 10
+
+
+@pytest.mark.parametrize("bad", [
+    {"operations": []},
+    {"operations": ["^"]},
+    {"level": 0},
+    {"level": 6},
+    {"profile": "nope"},
+])
+def test_invalid_settings(bad):
+    with pytest.raises(ValueError):
+        ChallengeSettings(**bad)
+
+
+def test_operations_keep_canonical_order():
+    assert ChallengeSettings(operations=["/", "+"]).operations == ["+", "/"]
+
+
+@pytest.mark.parametrize("age,profile", [
+    (4, "p5-1r"), (6, "p5-1r"), (7, "2n-3r"), (8, "3r-4t"), (9, "3r-4t"),
+    (10, "5e-6e"), (11, "5e-6e"), (12, "eso"), (16, "eso"),
+])
+def test_recommend_profile(age, profile):
+    assert recommend_profile(age).id == profile
+
+
+def test_profiles_are_valid():
+    for p in challenges.PROFILES:
+        ChallengeSettings(operations=p.operations, level=p.level, profile=p.id)
+        assert p.track_length in challenges.TRACK_LENGTHS
+
+
+def test_request_with_profile_only():
+    settings, length = settings_from_request(GameCreateRequest(profile="p5-1r"))
+    assert settings.operations == ["+", "-"] and settings.level == 1
+    assert settings.profile == "p5-1r" and length == 5
+
+
+def test_request_changes_profile_values():
+    settings, length = settings_from_request(GameCreateRequest(profile="p5-1r", level=2))
+    assert settings.level == 2 and settings.profile is None and length == 5
+
+
+def test_request_without_settings_uses_default():
+    settings, _ = settings_from_request(GameCreateRequest())
+    default = challenges.PROFILES_BY_ID[challenges.DEFAULT_PROFILE]
+    assert settings.operations == default.operations and settings.level == default.level
+
+
+@pytest.mark.parametrize("bad", [
+    {"profile": "nope"},
+    {"operations": []},
+    {"level": 9},
+    {"track_length": 7},
+])
+def test_request_invalid(bad):
+    with pytest.raises(HTTPException) as e:
+        settings_from_request(GameCreateRequest(**bad))
+    assert e.value.status_code == 422
+
+
+def test_game_uses_room_settings():
+    game = Game(game_id="t1", settings=ChallengeSettings(operations=["-"], level=1))
+    player = game.add_player("Anna", "images/bs_run01.gif")
+    game.start()
+    a, op, b = player.challenge.split()
+    assert op == "-" and int(a) <= 10 and int(b) <= 10
+
+
+def test_label_and_response_roundtrip():
+    from brawlifics.lib.routes import GameResponse
+    game = Game(game_id="t2", settings=ChallengeSettings(operations=["*", "/"], level=2))
+    assert game.settings.label == "× ÷ · Nivell 2 (Fàcil)"
+    response = GameResponse(**game.model_dump())
+    assert response.settings.operations == ["*", "/"]
+    assert "label" in response.model_dump()["settings"]

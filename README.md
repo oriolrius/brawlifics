@@ -7,12 +7,14 @@ Brawlifics is a math-based racing game that combines Brawl Stars characters with
 ## How It Works
 
 1. Manager access backoffice and create a game room and share the room name, or the room link.
+   The room has its own challenge settings: operations (+ − × ÷), difficulty level (1-5) and
+   race length (5, 10, 15 or 20 correct answers). An age profile fills them in.
 1. Players join a game room.
    - Enters their name
    - Selects or uploads a character sprite (stored in `assets/images/`)
    - Waits for other players to join
 1. During the game:
-   - Players receive math challenges
+   - Players receive math challenges, only with the operations and level of the room
    - Solving challenges correctly moves their character forward
    - Progress is shown on a race track visualization
    - First player to reach the finish line wins
@@ -66,7 +68,9 @@ Every page of the game has a **Ajuda** button; `/help` redirects to `HELP_URL`.
 
 The backoffice interface (`/backoffice`) allows administrators to:
 
-- Create new game rooms
+- Create new game rooms, with their challenge settings. Enter the age of the youngest
+  player to get the recommended profile (`brawlifics/lib/challenges.py` has the profiles
+  and what each level means; API `GET /api/challenges`, `GET /api/challenges/recommend?age=N`)
 - Monitor active games
 - Start/remove games
 - Clean up finished games

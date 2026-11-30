@@ -1,8 +1,8 @@
-import random
 from typing import Optional
 from pydantic import BaseModel
 from brawlifics.lib.config import config
 from brawlifics.lib.utils import safe_eval
+from brawlifics.lib.challenges import ChallengeSettings, generate as generate_challenge
 from brawlifics.lib.logger import logger
 
 
@@ -30,29 +30,9 @@ class Player(BaseModel):
             )
             self.status = "finished"
 
-    def new_challenge(self) -> str:
-        """Generate a new challenge for this player."""
-        operations = ['+', '-', '*', '/']
-        operation = random.choice(operations)
-
-        if operation in ['+', '-']:
-            a = random.randint(1, 99)
-            b = random.randint(1, 99)
-            if operation == '-' and a < b:
-                a, b = b, a
-        elif operation == '*':
-            a = random.randint(1, 10)
-            b = random.randint(1, 10)
-        else:
-            # residuo de la operación debe ser 0
-            # a y b deben ser menores de 30
-            a = random.randint(1, 30)
-            b = random.randint(1, 30)
-            while a % b != 0:
-                a = random.randint(1, 30)
-                b = random.randint(1, 30)
-
-        self.challenge = f"{a} {operation} {b}"
+    def new_challenge(self, settings: Optional[ChallengeSettings] = None) -> str:
+        """Generate a new challenge for this player, with the room settings."""
+        self.challenge = generate_challenge(settings)
         if not self._mqtt_client:
             logger.error(f"No MQTT client available for player {self.name}")
         else:

@@ -87,7 +87,7 @@ async function challenged(challenge) {
   //     document.querySelector("#challenge_submit_button").click();
   //   }
   // });
-  const parsed_challenge = challenge.replace(/\*/g, 'x');
+  const parsed_challenge = challenge.replace(/\*/g, '×').replace(/\//g, '÷').replace(/ - /g, ' − ');
   document.querySelector("#challenge").innerHTML = parsed_challenge;
   document.querySelector("#challenge_submit_button").onclick = () => {
     const answer = document.getElementById("answer");
@@ -184,6 +184,8 @@ function update_players() {
   document.getElementById("player-panel").style.display = "block";
   const game = JSON.parse(localStorage.getItem("game"));
   const player_name = localStorage.getItem("player_name");
+  if (game && game.track_length) generateTrackPositions(game.track_length);
+  showRoomSettings(game);
 
   const table = document.getElementById("players-table");
   const table_body = table.querySelector("tbody");
@@ -443,20 +445,36 @@ function moveRunner(player_name, position, image_path) {
   runner.setAttribute('data-position', position);
 }
 
-function generateTrackPositions() {
-  const style = document.createElement('style');
-  const positions = [];
-
-  // Calculate percentage for each position
-  const steps = Math.floor(document.config.TRACK_LENGTH); // Multiply by 10 to get more granular positions
-  for (let i = 0; i <= steps; i++) {
-    const percentage = (i / steps) * 100;
-    positions.push(`.runner.pos-${i} { left: ${percentage}%; }`);
-    console.debug(`.runner.pos-${i} { left: ${percentage}%; }`);
+/**
+ * CSS positions of the runners: one step for each correct answer.
+ * The room sets the number of steps (game.track_length).
+ * @param {number} steps
+ */
+function generateTrackPositions(steps) {
+  steps = Math.max(1, Math.floor(steps));
+  if (document.trackSteps === steps) return;
+  document.trackSteps = steps;
+  let style = document.getElementById("track-positions");
+  if (!style) {
+    style = document.createElement('style');
+    style.id = "track-positions";
+    document.head.appendChild(style);
   }
-
+  const positions = [];
+  for (let i = 0; i <= steps; i++) {
+    positions.push(`.runner.pos-${i} { left: ${(i / steps) * 100}%; }`);
+  }
   style.textContent = positions.join('\n');
-  document.head.appendChild(style);
+}
+
+/**
+ * Show the room settings (operations, level, race length) to the player.
+ * @param {any} game
+ */
+function showRoomSettings(game) {
+  if (!game || !game.settings) return;
+  const text = `${game.settings.label} · ${Math.floor(game.track_length)} respostes per guanyar`;
+  document.querySelectorAll(".room-settings").forEach(el => { el.textContent = text; });
 }
 
 async function get_config() {
@@ -483,7 +501,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     localStorage.setItem('player_image', 'images/bs_leon_run.gif');
   }
   document.getElementById("player-panel").style.display = "none";
-  generateTrackPositions();
+  generateTrackPositions(document.config.TRACK_LENGTH);
   document.form_nom = new ldcover({ root: "#name-modal" });
   document.game_status = document.getElementById("game-status");
   document.querySelector("#game-status-container").style.display = "none";

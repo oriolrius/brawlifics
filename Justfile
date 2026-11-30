@@ -22,7 +22,7 @@ run:
     uv run uvicorn server:app --log-level info --host 0.0.0.0 --port 8000
 
 test_unit:
-    uv run pytest tests/test_human.py tests/test_player.py tests/test_game.py -q
+    uv run pytest tests/test_challenges.py tests/test_human.py tests/test_player.py tests/test_game.py -q
 
 smoke url *args:
     uv run python scripts/smoke.py {{url}} {{args}}
