@@ -1,3 +1,9 @@
+## v0.16.1 (2026-11-30)
+
+### Fix
+
+- **i18n**: language buttons reload the page when the URL has a hash
+
 ## v0.16.0 (2026-11-30)
 
 ### Feat
