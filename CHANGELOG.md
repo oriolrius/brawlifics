@@ -1,3 +1,9 @@
+## v0.13.0 (2026-11-30)
+
+### Feat
+
+- **backoffice**: new teacher page in the game style, with age chips, profile cards, operation tiles, star levels, live challenge examples, room cards and QR codes
+
 ## v0.12.0 (2026-11-30)
 
 ### Feat
