@@ -1,3 +1,9 @@
+## v0.15.1 (2026-11-30)
+
+### Fix
+
+- **backoffice**: delete room, clean up and close all did nothing; confirm dialog in the game style
+
 ## v0.15.0 (2026-11-30)
 
 ### Feat
