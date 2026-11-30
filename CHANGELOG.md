@@ -1,3 +1,9 @@
+## v0.14.1 (2026-11-30)
+
+### Fix
+
+- **tests**: check challenge answers with challenges.solve, not eval (random failure with unit challenges)
+
 ## v0.14.0 (2026-11-30)
 
 ### Feat
