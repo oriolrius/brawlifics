@@ -15,6 +15,7 @@ body.bo {
   --op-sub: #29a8ff;
   --op-mul: #ff8c1a;
   --op-div: #c04dff;
+  --op-unit: #14c2b3;
   margin: 0;
   padding: 0 16px 48px;
   font-family: 'Roboto', Arial, sans-serif;
@@ -292,7 +293,7 @@ button:focus-visible {
 /* operation signs (also used on the game page, see styles.css) */
 .op-tiles {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 12px;
 }
 
@@ -332,6 +333,7 @@ button:focus-visible {
 .op-tile.op-sub.selected { background: var(--op-sub); }
 .op-tile.op-mul.selected { background: var(--op-mul); }
 .op-tile.op-div.selected { background: var(--op-div); }
+.op-tile.op-unit.selected { background: var(--op-unit); }
 
 .op-tile.selected .op-name {
   text-shadow: 1px 1px 0 var(--ink);
@@ -858,7 +860,9 @@ body.bo .ldcv h1 {
 /* ---------- small screens ---------- */
 @media (max-width: 720px) {
   .bo-card { padding: 16px; }
-  .op-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .op-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .op-tile .op-sign { font-size: 48px; }
+  .op-tile .op-name { font-size: 12px; }
   .level-bar { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; }
   .level-name { font-size: 11px; }
   .level-stars { font-size: 12px; letter-spacing: 0; }

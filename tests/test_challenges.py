@@ -2,7 +2,7 @@ import pytest
 from fastapi import HTTPException
 
 from brawlifics.lib import challenges
-from brawlifics.lib.challenges import ChallengeSettings, generate, recommend_profile
+from brawlifics.lib.challenges import ChallengeSettings, generate, recommend_profile, solve
 from brawlifics.lib.game import Game
 from brawlifics.lib.routes import GameCreateRequest, settings_from_request
 from brawlifics.lib.utils import safe_eval
@@ -18,7 +18,7 @@ LIMITS = {
 }
 
 
-@pytest.mark.parametrize("op", list(challenges.OPERATIONS))
+@pytest.mark.parametrize("op", ["+", "-", "*", "/"])
 @pytest.mark.parametrize("level", range(1, 6))
 def test_results_are_natural_numbers_in_range(op, level):
     settings = ChallengeSettings(operations=[op], level=level)
@@ -131,3 +131,60 @@ def test_examples_endpoint():
     assert len(examples) == 5 and all(" * " in e for e in examples)
     with pytest.raises(HTTPException):
         asyncio.run(challenge_examples(operations="", level=1))
+
+
+@pytest.mark.parametrize("level", range(1, 6))
+def test_unit_answers_are_integers(level):
+    settings = ChallengeSettings(operations=["u"], level=level)
+    for _ in range(N):
+        text = generate(settings)
+        match = challenges.UNIT_RE.match(text)
+        assert match, text
+        src, dst = match[2], match[3]
+        assert challenges.UNITS[src][0] == challenges.UNITS[dst][0], text
+        answer = solve(text)
+        assert answer == int(answer) and answer > 0, text
+        if level <= 3:
+            assert challenges.UNITS[src][1] > challenges.UNITS[dst][1], text  # big -> small
+        if level < 5:
+            assert "," not in text, text
+
+
+def test_unit_levels_use_the_right_units():
+    neighbours = {f"{a}>{b}" for a, b in challenges.UNIT_PAIRS_NEIGHBOURS}
+    for _ in range(N):
+        m = challenges.UNIT_RE.match(generate(ChallengeSettings(operations=["u"], level=1)))
+        assert f"{m[2]}>{m[3]}" in neighbours
+    seen = set()
+    for _ in range(N):
+        m = challenges.UNIT_RE.match(generate(ChallengeSettings(operations=["u"], level=3)))
+        seen.add(challenges.UNITS[m[2]][0])
+    assert "time" in seen
+
+
+@pytest.mark.parametrize("text,answer", [
+    ("3 m = ? cm", 300), ("2,5 km = ? m", 2500), ("4000 g = ? kg", 4),
+    ("1 h = ? min", 60), ("8,5 min = ? s", 510), ("250 cl = ? dl", 25),
+    ("12 * 3", 36), ("12 / 4", 3),
+])
+def test_solve(text, answer):
+    assert solve(text) == answer
+
+
+@pytest.mark.parametrize("text", ["3 m = ? kg", "3 xx = ? m"])
+def test_solve_refuses_bad_units(text):
+    with pytest.raises(ValueError):
+        solve(text)
+
+
+def test_player_accepts_unit_answer():
+    from brawlifics.lib.player import Player
+    p = Player(name="Anna", game_id="g", image_path="x")
+    p.challenge = "2,5 km = ? m"
+    assert p.check_challenge("2499") is False
+    assert p.check_challenge("2500") is True
+
+
+def test_catalog_has_units():
+    units = challenges.catalog()["units"]
+    assert units["km"] == {"magnitude": "length", "factor": 1_000_000}

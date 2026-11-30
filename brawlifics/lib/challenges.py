@@ -4,13 +4,20 @@ A room has ChallengeSettings: the operations, one difficulty level (1-5) and the
 race length. An age profile is only a recommended set of these values; the teacher
 can change them before creating the room.
 
-Every challenge is "a <op> b" with ASCII operators (+ - * /), because the browser
-and the backend both evaluate it. The result is always a natural number:
-subtraction never gives a negative result and division is always exact.
+An arithmetic challenge is "a <op> b" with ASCII operators (+ - * /). A unit
+challenge is "2,5 km = ? m" (decimal comma, as in Catalan schools). solve() gives
+the answer of both; the browser has the same parser (common.js) and gets the unit
+factors from GET /api/challenges. The answer is always a natural number:
+subtraction never gives a negative result, division is always exact and a unit
+conversion never needs decimals in the answer.
 """
 
 import random
+import re
+from fractions import Fraction
 from typing import Callable, Dict, List, Optional, Tuple
+
+from brawlifics.lib.utils import safe_eval
 
 from pydantic import BaseModel, Field, computed_field, field_validator, model_validator
 
@@ -19,10 +26,30 @@ OPERATIONS: Dict[str, str] = {
     "-": "Restes",
     "*": "Multiplicacions",
     "/": "Divisions",
+    "u": "Unitats",
 }
 
 # How the players see each operation.
-SIGNS: Dict[str, str] = {"+": "+", "-": "−", "*": "×", "/": "÷"}
+SIGNS: Dict[str, str] = {"+": "+", "-": "−", "*": "×", "/": "÷", "u": "⇄"}
+
+# Units: factor to the smallest unit of the same magnitude (mm, mg, ml, s).
+UNITS: Dict[str, Tuple[str, int]] = {
+    "km": ("length", 1_000_000), "hm": ("length", 100_000), "dam": ("length", 10_000),
+    "m": ("length", 1_000), "dm": ("length", 100), "cm": ("length", 10), "mm": ("length", 1),
+    "kg": ("mass", 1_000_000), "hg": ("mass", 100_000), "dag": ("mass", 10_000),
+    "g": ("mass", 1_000), "dg": ("mass", 100), "cg": ("mass", 10), "mg": ("mass", 1),
+    "kl": ("capacity", 1_000_000), "hl": ("capacity", 100_000), "dal": ("capacity", 10_000),
+    "l": ("capacity", 1_000), "dl": ("capacity", 100), "cl": ("capacity", 10), "ml": ("capacity", 1),
+    "h": ("time", 3600), "min": ("time", 60), "s": ("time", 1),
+}
+MAGNITUDES = {"length": "Longitud", "mass": "Massa", "capacity": "Capacitat", "time": "Temps"}
+
+# Level 1: neighbour units (x10). Levels 2-3: the units used every day.
+UNIT_PAIRS_NEIGHBOURS = [("m", "dm"), ("dm", "cm"), ("cm", "mm"), ("l", "dl"), ("dl", "cl"), ("cl", "ml")]
+UNIT_PAIRS_COMMON = [("m", "cm"), ("m", "mm"), ("km", "m"), ("cm", "mm"), ("m", "dm"),
+                     ("kg", "g"), ("l", "ml"), ("l", "cl"), ("l", "dl")]
+UNIT_PAIRS_TIME = [("h", "min"), ("min", "s")]
+UNIT_RE = re.compile(r"^(\d+(?:,\d+)?) ([a-z]+) = \? ([a-z]+)$")
 
 MIN_LEVEL, MAX_LEVEL = 1, 5
 TRACK_LENGTHS = (5, 10, 15, 20)
@@ -31,19 +58,24 @@ TRACK_LENGTHS = (5, 10, 15, 20)
 LEVELS: Dict[int, Dict[str, str]] = {
     1: {"name": "Molt fàcil",
         "+": "resultat fins a 10", "-": "números fins a 10",
-        "*": "taules del 2, 5 i 10", "/": "dividir per 2, 5 o 10"},
+        "*": "taules del 2, 5 i 10", "/": "dividir per 2, 5 o 10",
+        "u": "unitats veïnes: 3 m = ? dm"},
     2: {"name": "Fàcil",
         "+": "resultat fins a 20", "-": "números fins a 20",
-        "*": "taules de l'1 al 5", "/": "dividir per 1 a 5"},
+        "*": "taules de l'1 al 5", "/": "dividir per 1 a 5",
+        "u": "m, cm, kg, g, l, ml, de gran a petita"},
     3: {"name": "Mitjà",
         "+": "números fins a 100", "-": "números fins a 100",
-        "*": "totes les taules (fins al 10)", "/": "divisions de les taules"},
+        "*": "totes les taules (fins al 10)", "/": "divisions de les taules",
+        "u": "també hores, minuts i segons"},
     4: {"name": "Difícil",
         "+": "números fins a 1.000", "-": "números fins a 1.000",
-        "*": "2 xifres per 1 xifra", "/": "fins a 3 xifres entre 1 xifra"},
+        "*": "2 xifres per 1 xifra", "/": "fins a 3 xifres entre 1 xifra",
+        "u": "totes les unitats, en les dues direccions"},
     5: {"name": "Molt difícil",
         "+": "números fins a 10.000", "-": "números fins a 10.000",
-        "*": "2 xifres per 2 xifres", "/": "fins a 4 xifres entre 2 xifres"},
+        "*": "2 xifres per 2 xifres", "/": "fins a 4 xifres entre 2 xifres",
+        "u": "amb decimals: 2,5 km = ? m"},
 }
 
 
@@ -63,11 +95,11 @@ PROFILES: List[AgeProfile] = [
     AgeProfile(id="2n-3r", name="2n - 3r de primària", ages="7-8 anys",
                operations=["+", "-", "*"], level=2, track_length=10),
     AgeProfile(id="3r-4t", name="3r - 4t de primària", ages="8-9 anys",
-               operations=["+", "-", "*", "/"], level=3, track_length=10),
+               operations=["+", "-", "*", "/", "u"], level=3, track_length=10),
     AgeProfile(id="5e-6e", name="5è - 6è de primària", ages="10-11 anys",
-               operations=["+", "-", "*", "/"], level=4, track_length=15),
+               operations=["+", "-", "*", "/", "u"], level=4, track_length=15),
     AgeProfile(id="eso", name="ESO", ages="12 anys o més",
-               operations=["+", "-", "*", "/"], level=5, track_length=15),
+               operations=["+", "-", "*", "/", "u"], level=5, track_length=15),
 ]
 PROFILES_BY_ID = {p.id: p for p in PROFILES}
 DEFAULT_PROFILE = "3r-4t"
@@ -179,10 +211,71 @@ GENERATORS: Dict[str, Callable[[int], Tuple[int, int]]] = {
 }
 
 
+def _fmt(value: Fraction) -> str:
+    """2.5 -> "2,5" (decimal comma), 3 -> "3"."""
+    if value.denominator == 1:
+        return str(value.numerator)
+    return f"{float(value):g}".replace(".", ",")
+
+
+def _ratio(big: str, small: str) -> int:
+    return UNITS[big][1] // UNITS[small][1]
+
+
+def _units(level: int) -> str:
+    """One unit conversion, for example "3 m = ? cm". The answer is an integer."""
+    if level <= 3:
+        pairs = UNIT_PAIRS_NEIGHBOURS if level == 1 else UNIT_PAIRS_COMMON
+        if level == 3:
+            pairs = pairs + UNIT_PAIRS_TIME * 2  # time is new at this level: show it more
+        big, small = random.choice(pairs)
+        top = {1: 9, 2: 10, 3: 20}[level]
+        if (big, small) == ("h", "min"):
+            top = 5
+        return f"{_rand(1, top)} {big} = ? {small}"
+
+    # Levels 4-5: any two units of one magnitude, in both directions.
+    max_ratio = 1000 if level == 4 else 100_000
+    magnitude = random.choice(list(MAGNITUDES))
+    names = [u for u, (m, _) in UNITS.items() if m == magnitude]
+    while True:
+        a, b = random.sample(names, 2)
+        big, small = (a, b) if UNITS[a][1] > UNITS[b][1] else (b, a)
+        ratio = _ratio(big, small)
+        if ratio <= max_ratio:
+            break
+    if random.random() < 0.5:
+        # big -> small: at level 5 the number can have one decimal (2,5 km = ? m)
+        if level == 5 and ratio >= 10 and random.random() < 0.6:
+            value = Fraction(_rand(11, 99), 10)
+            if value.denominator == 1:
+                value += Fraction(1, 2)
+        else:
+            value = Fraction(_rand(1, 99 if level == 5 else 50))
+        return f"{_fmt(value)} {big} = ? {small}"
+    # small -> big: build it from the answer, so the answer is an integer
+    answer = _rand(1, 50 if level == 4 else 99)
+    return f"{answer * ratio} {small} = ? {big}"
+
+
+def solve(text: str):
+    """Answer of a challenge: arithmetic ("12 * 3") or units ("2,5 km = ? m")."""
+    match = UNIT_RE.match(text)
+    if match:
+        value = Fraction(match[1].replace(",", "."))
+        src, dst = match[2], match[3]
+        if src not in UNITS or dst not in UNITS or UNITS[src][0] != UNITS[dst][0]:
+            raise ValueError(f"Invalid unit challenge: {text}")
+        return value * UNITS[src][1] / UNITS[dst][1]
+    return safe_eval(text)
+
+
 def generate(settings: Optional[ChallengeSettings] = None) -> str:
-    """Return one challenge, for example "12 + 7"."""
+    """Return one challenge, for example "12 + 7" or "3 m = ? cm"."""
     settings = settings or ChallengeSettings()
     op = random.choice(settings.operations)
+    if op == "u":
+        return _units(settings.level)
     a, b = GENERATORS[op](settings.level)
     return f"{a} {op} {b}"
 
@@ -196,4 +289,5 @@ def catalog() -> dict:
         "profiles": [p.model_dump() for p in PROFILES],
         "default_profile": DEFAULT_PROFILE,
         "track_lengths": list(TRACK_LENGTHS),
+        "units": {u: {"magnitude": m, "factor": f} for u, (m, f) in UNITS.items()},
     }

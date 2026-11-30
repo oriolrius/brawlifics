@@ -1,8 +1,7 @@
 from typing import Optional
 from pydantic import BaseModel
 from brawlifics.lib.config import config
-from brawlifics.lib.utils import safe_eval
-from brawlifics.lib.challenges import ChallengeSettings, generate as generate_challenge
+from brawlifics.lib.challenges import ChallengeSettings, generate as generate_challenge, solve
 from brawlifics.lib.logger import logger
 
 
@@ -52,7 +51,7 @@ class Player(BaseModel):
             return False
 
         try:
-            if int(answer) == safe_eval(self.challenge):
+            if int(answer) == solve(self.challenge):
                 logger.info(
                     f"[player] Challenge {self.challenge}: OK <- [game/player] [{self.game_id}/{self.name}]"
                 )

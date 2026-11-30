@@ -34,7 +34,7 @@ logging.disable(logging.INFO)  # quiet library logs; the test prints its own ste
 
 sys.path.insert(0, ".")
 from brawlifics.lib.human import solve  # noqa: E402
-from brawlifics.lib.utils import safe_eval  # noqa: E402
+from brawlifics.lib.challenges import solve as solve_challenge  # noqa: E402
 
 SECRET_KEYS = ("PASS", "KEY", "SECRET", "TOKEN")
 
@@ -149,13 +149,13 @@ def run(base: str, mqtt_url: str | None, timeout: float) -> None:
         check(len(r.json().get("profiles", [])) >= 1, "no age profiles")
         ok(f"{len(r.json()['profiles'])} age profiles")
 
-        step("create room (only × and ÷, level 1, 5 answers)")
-        room = {"game_id": game_id, "operations": ["*", "/"], "level": 1, "track_length": 5}
+        step("create room (only ×, ÷ and units, level 1, 5 answers)")
+        room = {"game_id": game_id, "operations": ["*", "/", "u"], "level": 1, "track_length": 5}
         r = http.post("/api/game", json=room)
         check(r.status_code == 200, f"create game HTTP {r.status_code}: {r.text[:200]}")
         created = True
         settings = r.json().get("settings", {})
-        check(settings.get("operations") == ["*", "/"] and settings.get("level") == 1,
+        check(settings.get("operations") == ["*", "/", "u"] and settings.get("level") == 1,
               f"room settings {settings}")
         check(r.json().get("track_length") == 5, f"track_length {r.json().get('track_length')}")
         ok(game_id)
@@ -210,13 +210,13 @@ def run(base: str, mqtt_url: str | None, timeout: float) -> None:
                 check(remaining > 0, f"no winner after {timeout:.0f} s ({answered} answers sent)")
                 if player.challenges:
                     challenge = player.challenges.pop(0)
-                    ops.add(challenge.split()[1])
-                    player.answer(int(safe_eval(challenge)))
+                    ops.add("u" if " = ? " in challenge else challenge.split()[1])
+                    player.answer(int(solve_challenge(challenge)))
                     answered += 1
                 else:
                     player.cond.wait(min(remaining, 1.0))
         check(player.winner == "smoke_a", f"winner is {player.winner!r}, expected 'smoke_a'")
-        check(ops <= {"*", "/"}, f"challenges used operations {ops}, room allows * and /")
+        check(ops <= {"*", "/", "u"}, f"challenges used operations {ops}, room allows * / u")
         check(answered == 5, f"{answered} answers to win, room has track_length 5")
         ok(f"(winner smoke_a after {answered} answers, operations {' '.join(sorted(ops))})")
 

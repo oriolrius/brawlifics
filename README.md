@@ -7,7 +7,8 @@ Brawlifics is a math-based racing game that combines Brawl Stars characters with
 ## How It Works
 
 1. Manager access backoffice and create a game room and share the room name, or the room link.
-   The room has its own challenge settings: operations (+ − × ÷), difficulty level (1-5) and
+   The room has its own challenge settings: operations (+ − × ÷ and unit conversions such as
+   `3 m = ? cm` for length, mass, capacity and time), difficulty level (1-5) and
    race length (5, 10, 15 or 20 correct answers). An age profile fills them in.
 1. Players join a game room.
    - Enters their name

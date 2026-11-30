@@ -182,7 +182,7 @@ function buildLengths(catalog) {
 }
 
 function opClass(op) {
-  return { "+": "add", "-": "sub", "*": "mul", "/": "div" }[op];
+  return { "+": "add", "-": "sub", "*": "mul", "/": "div", "u": "unit" }[op];
 }
 
 function stars(level) {

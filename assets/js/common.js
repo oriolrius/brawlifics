@@ -113,8 +113,28 @@ const Brawlifics = (() => {
   }
 
   // --- Challenges -------------------------------------------------------------
-  const OP_CLASS = { "+": "add", "-": "sub", "*": "mul", "/": "div" };
-  const OP_SIGN = { "+": "+", "-": "−", "*": "×", "/": "÷" };
+  const OP_CLASS = { "+": "add", "-": "sub", "*": "mul", "/": "div", "u": "unit" };
+  const OP_SIGN = { "+": "+", "-": "−", "*": "×", "/": "÷", "u": "⇄" };
+  const UNIT_RE = /^(\d+(?:,\d+)?) ([a-z]+) = \? ([a-z]+)$/;
+  const ARITH_RE = /^\d+ [-+*/] \d+$/;
+
+  /**
+   * Answer of a challenge, like the backend (challenges.solve):
+   * "12 * 3" -> 36, "2,5 km = ? m" -> 2500. units = catalog.units from /api/challenges.
+   */
+  function solveChallenge(text, units) {
+    const m = UNIT_RE.exec(text);
+    if (m) {
+      const src = units && units[m[2]], dst = units && units[m[3]];
+      if (!src || !dst || src.magnitude !== dst.magnitude) return NaN;
+      const value = parseFloat(m[1].replace(",", "."));
+      return Math.round(value * src.factor / dst.factor * 1000) / 1000;
+    }
+    if (!ARITH_RE.test(text)) return NaN;
+    const [a, op, b] = text.split(" ");
+    const x = Number(a), y = Number(b);
+    return { "+": x + y, "-": x - y, "*": x * y, "/": x / y }[op];
+  }
 
   /** "12 * 3" -> "12 × 3" (the backend sends ASCII operators). */
   function prettyChallenge(text) {
@@ -149,5 +169,5 @@ const Brawlifics = (() => {
 
   document.addEventListener("DOMContentLoaded", addHelpLink);
 
-  return { mqttUrl, sha256Hex, prepareHumanCheck, takeHumanCheck, prettyChallenge, settingsChips };
+  return { mqttUrl, sha256Hex, prepareHumanCheck, takeHumanCheck, prettyChallenge, settingsChips, solveChallenge };
 })();

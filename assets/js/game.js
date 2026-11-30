@@ -104,10 +104,10 @@ async function challenged(challenge) {
  */
 function submit_answer(challenge, game_id, player_name, answer) {
   // challenge is a string with a mathematical operation, check if answer is correct
-  const result = eval(challenge);
+  const result = Brawlifics.solveChallenge(challenge, document.challengeUnits);
   console.debug(`challenge: ${challenge} = result: ${result} - answer: ${answer}`);
 
-  if (parseInt(answer) === parseInt(result)) {
+  if (Number(String(answer).trim().replace(",", ".")) === result) {
     console.debug(`submitting answer: ${answer}`);
     const topic = `brawlifics/game/${game_id}/player/${player_name}/result`;
     document.client.publish(topic, answer);
@@ -496,6 +496,11 @@ document.addEventListener('DOMContentLoaded', async () => {
   localStorage.removeItem("game");
   localStorage.setItem("mqtt_connected", "false");
   document.config = await get_config();
+  // Unit factors for the unit challenges ("3 m = ? cm").
+  fetch("/api/challenges")
+    .then(response => response.json())
+    .then(catalog => { document.challengeUnits = catalog.units; })
+    .catch(error => console.error("Error loading the units:", error));
   if (localStorage.getItem("player_image") == null) {
     // location.href = "/gallery?back=" + window.location.href;
     localStorage.setItem('player_image', 'images/bs_leon_run.gif');

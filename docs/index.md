@@ -8,8 +8,8 @@ Brawlifics és una cursa de matemàtiques. Cada jugador té un personatge en una
 Cada resposta correcta fa avançar el personatge una casella. El primer que arriba a la
 bandera guanya.
 
-El professor tria, per a cada sala, les **operacions**, el **nivell de dificultat** i la
-**llargada de la cursa**. Així el joc serveix per a nens de 5 anys i també per a l'ESO.
+El professor tria, per a cada sala, les **operacions** (sumes, restes, multiplicacions,
+divisions i **canvis d'unitats**), el **nivell de dificultat** i la **llargada de la cursa**. Així el joc serveix per a nens de 5 anys i també per a l'ESO.
 
 - **Joc:** <https://brawlifics.riusbarbera.family>
 - **Gestió de sales (professor):** <https://brawlifics.riusbarbera.family/backoffice/>
@@ -45,11 +45,15 @@ A cada pàgina del joc hi ha el botó **Ajuda** (a dalt a la dreta). Obre aquest
 |---|---|
 | **Edat** (5 a 12+ anys) | Tria el perfil recomanat per a aquesta edat. |
 | **Perfils** (targetes) | Cada targeta omple les operacions, la dificultat i la llargada. Si canvies un valor, surt **Personalitzat**. |
-| **Operacions** | Sumes (+), restes (−), multiplicacions (×) i divisions (÷). Fes clic per activar o desactivar. Cal com a mínim una. |
+| **Operacions** | Sumes (+), restes (−), multiplicacions (×), divisions (÷) i unitats (⇄). Fes clic per activar o desactivar. Cal com a mínim una. |
 | **Dificultat** | De ★ (molt fàcil) a ★★★★★ (molt difícil). A sota surt què vol dir per a cada operació triada. |
 | **Llargada de la cursa** | Respostes correctes per guanyar: 5, 10, 15 o 20. Una cursa curta és millor per als petits. |
 
 Les restes mai donen un resultat negatiu i les divisions sempre són exactes (sense residu).
+
+**Canvis d'unitats (⇄):** el repte és, per exemple, `3 m = ? cm` o `2,5 km = ? m`. Hi ha unitats de
+**longitud** (km, hm, dam, m, dm, cm, mm), **massa** (kg, hg, dag, g, dg, cg, mg), **capacitat**
+(kl, hl, dal, l, dl, cl, ml) i **temps** (h, min, s). La resposta sempre és un nombre enter.
 
 **Perfils recomanats per edat** (només un punt de partida, pots canviar els valors):
 
@@ -57,19 +61,19 @@ Les restes mai donen un resultat negatiu i les divisions sempre són exactes (se
 |---|---|---|---|---|
 | Infantil 5 anys - 1r | 5-6 anys | + − | 1 | 5 |
 | 2n - 3r de primària | 7-8 anys | + − × | 2 | 10 |
-| 3r - 4t de primària | 8-9 anys | + − × ÷ | 3 | 10 |
-| 5è - 6è de primària | 10-11 anys | + − × ÷ | 4 | 15 |
-| ESO | 12 anys o més | + − × ÷ | 5 | 15 |
+| 3r - 4t de primària | 8-9 anys | + − × ÷ ⇄ | 3 | 10 |
+| 5è - 6è de primària | 10-11 anys | + − × ÷ ⇄ | 4 | 15 |
+| ESO | 12 anys o més | + − × ÷ ⇄ | 5 | 15 |
 
 **Què vol dir cada nivell:**
 
-| Nivell | Sumes | Restes | Multiplicacions | Divisions |
-|---|---|---|---|---|
-| 1 - Molt fàcil | resultat fins a 10 | números fins a 10 | taules del 2, 5 i 10 | dividir per 2, 5 o 10 |
-| 2 - Fàcil | resultat fins a 20 | números fins a 20 | taules de l'1 al 5 | dividir per 1 a 5 |
-| 3 - Mitjà | números fins a 100 | números fins a 100 | totes les taules (fins al 10) | divisions de les taules |
-| 4 - Difícil | números fins a 1.000 | números fins a 1.000 | 2 xifres per 1 xifra | fins a 3 xifres entre 1 xifra |
-| 5 - Molt difícil | números fins a 10.000 | números fins a 10.000 | 2 xifres per 2 xifres | fins a 4 xifres entre 2 xifres |
+| Nivell | Sumes | Restes | Multiplicacions | Divisions | Unitats |
+|---|---|---|---|---|---|
+| 1 - Molt fàcil | resultat fins a 10 | números fins a 10 | taules del 2, 5 i 10 | dividir per 2, 5 o 10 | unitats veïnes: `3 m = ? dm` |
+| 2 - Fàcil | resultat fins a 20 | números fins a 20 | taules de l'1 al 5 | dividir per 1 a 5 | m, cm, kg, g, l, ml, de gran a petita |
+| 3 - Mitjà | números fins a 100 | números fins a 100 | totes les taules (fins al 10) | divisions de les taules | també hores, minuts i segons |
+| 4 - Difícil | números fins a 1.000 | números fins a 1.000 | 2 xifres per 1 xifra | fins a 3 xifres entre 1 xifra | totes les unitats, en les dues direccions |
+| 5 - Molt difícil | números fins a 10.000 | números fins a 10.000 | 2 xifres per 2 xifres | fins a 4 xifres entre 2 xifres | amb decimals: `2,5 km = ? m` |
 
 > Consell: si a la sala hi ha nens d'edats diferents, posa l'edat del més petit. Així tothom
 > pot respondre i la cursa és més igualada.
@@ -109,7 +113,8 @@ que ja són a la sala.
 
 ### 5. Respon els reptes
 
-A la dreta surt una operació, només de les que ha triat el professor (+, −, × o ÷). A sobre de la
+A la dreta surt un repte, només de les operacions que ha triat el professor (+, −, ×, ÷ o un canvi
+d'unitats com `3 m = ? cm`). A sobre de la
 pista veus els reptes de la sala: les operacions, les estrelles de dificultat i les respostes per guanyar.
 Escriu el resultat i fes clic a **Enviar**.
 
@@ -153,7 +158,7 @@ i per pujar un personatge.
 
 - **Estat del servei:** `GET /api/health` dona `200` i `"mqtt": true` quan el backend
   i el servidor MQTT funcionen.
-- **Smoke test:** juga una partida sencera (crea una sala només amb × i ÷, nivell 1 i 5
+- **Smoke test:** juga una partida sencera (crea una sala només amb ×, ÷ i unitats, nivell 1 i 5
   respostes, registra 2 jugadors, comprova la verificació humana, fa la cursa, comprova que
   els reptes respecten la sala i esborra la sala):
 
