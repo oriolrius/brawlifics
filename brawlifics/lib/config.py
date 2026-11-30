@@ -11,7 +11,10 @@ load_dotenv()
 class Config:
     def _get_value(self, key: str, default: Union[str, int, float, bool]) -> Union[str, int, float, bool]:
         value = os.getenv(key, default)
-        logger.debug(f"Config: {key} = {value} (default: {default})")
+        if key.endswith(("_PASS", "_KEY")):
+            logger.debug(f"Config: {key} = {'(set)' if value else '(empty)'}")
+        else:
+            logger.debug(f"Config: {key} = {value} (default: {default})")
         if isinstance(default, bool):
             return value.lower() == "true"
         return type(default)(value)
