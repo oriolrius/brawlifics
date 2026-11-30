@@ -396,7 +396,9 @@ const I18N = (() => {
     safeSet("lang", newLang);
     const url = new URL(location.href);
     url.searchParams.delete("lang");
-    location.href = url.toString();
+    // Same URL (for example /backoffice/#nova): a href change only moves to the hash.
+    if (url.toString() === location.href) location.reload();
+    else location.replace(url.toString());
   }
 
   /** CA · ES · EN buttons. */
