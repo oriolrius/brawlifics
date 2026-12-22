@@ -32,6 +32,8 @@ const I18N = (() => {
       "index.page_title": "Brawlifics",
       "index.room_name": "Nom de la sala",
       "index.enter": "Entrar",
+      "index.no_room": "No tens cap sala?",
+      "index.create_room": "Crea-la al backoffice",
 
       "gallery.page_title": "Brawlifics · Personatges",
       "gallery.title": "Galeria de personatges",
@@ -140,6 +142,8 @@ const I18N = (() => {
       "index.page_title": "Brawlifics",
       "index.room_name": "Nombre de la sala",
       "index.enter": "Entrar",
+      "index.no_room": "¿No tienes ninguna sala?",
+      "index.create_room": "Créala en el backoffice",
 
       "gallery.page_title": "Brawlifics · Personajes",
       "gallery.title": "Galería de personajes",
@@ -248,6 +252,8 @@ const I18N = (() => {
       "index.page_title": "Brawlifics",
       "index.room_name": "Room name",
       "index.enter": "Enter",
+      "index.no_room": "No room yet?",
+      "index.create_room": "Create one in the backoffice",
 
       "gallery.page_title": "Brawlifics · Characters",
       "gallery.title": "Character gallery",
