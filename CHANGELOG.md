@@ -1,3 +1,9 @@
+## v0.18.0 (2026-12-22)
+
+### Feat
+
+- **ui**: start page links to the backoffice to create a room
+
 ## v0.17.0 (2026-12-22)
 
 ### Feat
