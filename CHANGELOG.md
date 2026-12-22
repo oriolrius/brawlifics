@@ -1,3 +1,9 @@
+## v0.17.0 (2026-12-22)
+
+### Feat
+
+- **ui**: link to riusbarbera.family in the page footer
+
 ## v0.16.1 (2026-11-30)
 
 ### Fix
