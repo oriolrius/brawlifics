@@ -705,3 +705,25 @@ canvas {
   color: #ffffff;
   text-shadow: 1px 1px 0 #000000;
 }
+
+/* Page footer: at the bottom of the window on short pages, after the content on
+   long pages. Not fixed: the link must not cover the answer field or buttons. */
+body {
+  min-height: calc(100vh - 16px);  /* 16px: default body margin */
+  min-height: calc(100dvh - 16px);
+  box-sizing: border-box;
+}
+
+.site-footer {
+  position: sticky;
+  top: 100vh;
+  padding: 10px;
+  text-align: right;
+  font-family: Arial, Helvetica, sans-serif;
+  font-size: 12px;
+  color: #d2d2d2;
+}
+
+.site-footer a {
+  color: inherit;
+}

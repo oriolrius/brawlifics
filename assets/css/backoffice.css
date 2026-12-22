@@ -851,14 +851,6 @@ body.bo .ldcv h1 {
   font-size: 28px;
 }
 
-.bo-footer {
-  position: fixed;
-  bottom: 10px;
-  right: 10px;
-  font-size: 12px;
-  color: #d2d2d2;
-}
-
 /* ---------- small screens ---------- */
 @media (max-width: 720px) {
   .bo-card { padding: 16px; }
